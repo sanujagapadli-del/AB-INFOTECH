@@ -328,6 +328,19 @@
   .card-footer .fname{font-size:12px;font-weight:700;color:var(--text-primary);}
   .card-footer .ftag{font-size:11px;color:var(--text-secondary);margin-top:1px;}
   .card-footer .fpower{font-size:10.5px;color:var(--text-muted);margin-top:9px;}
+
+  /* Calm brand panel (2026-11-28) */
+  .headline .accent{background:none !important;-webkit-background-clip:initial !important;background-clip:initial !important;color:#7DD3FC !important;}
+  .lead{margin:16px 0 0;max-width:420px;color:rgba(255,255,255,.72);font-size:15px;line-height:1.55;}
+  .points{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:10px;}
+  .points li{position:relative;padding-left:22px;color:rgba(255,255,255,.85);font-size:14px;}
+  .points li::before{content:'';position:absolute;left:0;top:7px;width:8px;height:8px;border-radius:2px;background:#22D3EE;}
+  .card h2{letter-spacing:-.01em;}
+  label{font-size:13px !important;font-weight:500 !important;text-transform:none !important;letter-spacing:0 !important;}
+  .btn-submit{background:#2547D0 !important;background-image:none !important;box-shadow:0 1px 2px rgba(37,71,208,.25) !important;font-weight:600 !important;}
+  .btn-submit:hover{background:#1C38AD !important;}
+  .btn-submit::before,.btn-submit::after{display:none !important;}
+  .card{box-shadow:0 1px 3px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.06) !important;}
 </style>
 </head>
 <body>
@@ -336,9 +349,6 @@
 
   <!-- ═══ LEFT BRAND PANEL ═══ -->
   <div class="brand-panel">
-    <div class="blob blob-1"></div>
-    <div class="blob blob-2"></div>
-    <div class="blob blob-3"></div>
     <div class="grid-overlay"></div>
 
     <div class="brand-top">
@@ -350,60 +360,18 @@
     </div>
 
     <div class="brand-mid">
-      <div class="greeting-pill fade-up">
-        <span class="pulse-dot"></span>
-        <span id="greetingText">Good morning · Today</span>
-      </div>
 
-      <h1 class="headline fade-up">Every task, every dealer,<br/><span class="accent">tracked in real time.</span></h1>
+      <h1 class="headline fade-up">Tasks, approvals and orders<br/><span class="accent">in one place.</span></h1>
+      <p class="lead fade-up">Delegation, checklists, approvals and the order-to-dispatch flow for the AB INFOTECH team.</p>
+      <ul class="points fade-up">
+        <li>Daily tasks and checklists with due dates</li>
+        <li>Revision and transfer approvals</li>
+        <li>Orders tracked step by step till dispatch</li>
+      </ul>
 
-      <div class="scene fade-up" aria-hidden="true">
-        <div class="scene-card">
-          <div class="scene-dots"><span></span><span></span><span></span></div>
-          <div class="scene-title-bar"></div>
-          <svg class="scene-chart" viewBox="0 0 200 50" preserveAspectRatio="none">
-            <path d="M2,40 L40,28 L78,34 L116,14 L154,20 L198,6" fill="none" stroke="url(#lineGrad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pathLength="100"/>
-            <defs>
-              <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#22D3EE"/>
-                <stop offset="100%" stop-color="#3B82F6"/>
-              </linearGradient>
-            </defs>
-            <circle cx="40" cy="28" r="3" fill="#22D3EE"/>
-            <circle cx="78" cy="34" r="3" fill="#fb923c"/>
-            <circle cx="116" cy="14" r="3" fill="#f97316"/>
-            <circle cx="154" cy="20" r="3" fill="#3B82F6"/>
-            <circle cx="198" cy="6" r="3" fill="#3B82F6"/>
-          </svg>
-          <div class="scene-bars">
-            <span style="height:100%"></span><span style="height:100%"></span><span style="height:100%"></span>
-            <span style="height:100%"></span><span style="height:100%"></span><span style="height:100%"></span>
-          </div>
-        </div>
-        <div class="chips">
-          <div class="chip"><span class="dot" style="background:#4ade80"></span>Order dispatched</div>
-          <div class="chip"><span class="dot" style="background:#22D3EE"></span>FMS step done</div>
-          <div class="chip"><span class="dot" style="background:#60a5fa"></span>Ledger synced</div>
-        </div>
-      </div>
-
-      <div class="conveyor fade-up" aria-hidden="true">
-        <div class="conveyor-line"></div>
-        <span class="rider r1">📦<span class="stamp">✅</span></span>
-        <span class="rider r2">📦<span class="stamp">✅</span></span>
-        <span class="rider r3 mug">☕<span class="steam"></span><span class="steam s2"></span></span>
-      </div>
-
-      <div class="quip-strip fade-up" aria-hidden="true">
-        <span class="quip">Chai break khatam, tasks abhi bhi pending hain.</span>
-        <span class="quip">No task left behind. Mostly.</span>
-        <span class="quip">Warranty claims move faster than our office WiFi. Usually.</span>
-        <span class="quip">Dashboard doesn't lie. Excel sheets, on the other hand…</span>
-      </div>
     </div>
 
     <div class="brand-bottom">
-      <div>Plan it. Track it. Ship it.</div>
       <div>© <span id="year"></span> <strong>AB INFOTECH</strong> · Powered by VIVONIX Digital Solutions</div>
     </div>
   </div>
@@ -421,21 +389,9 @@
     </div>
 
     <div class="card" id="card">
-      <div class="mascot" id="mascot" aria-hidden="true">
-        <div class="flower-layer" id="flowerLayer"></div>
-        <div class="mhead">
-          <div class="mblush l"></div><div class="mblush r"></div>
-          <div class="mbrows"><div class="mbrow l"></div><div class="mbrow r"></div></div>
-          <div class="meyes"><span class="eye"></span><span class="eye"></span></div>
-          <div class="mmouth"></div>
-          <div class="vein"></div>
-          <div class="mhand l"></div>
-          <div class="mhand r"></div>
-        </div>
-      </div>
 
-      <h2>Welcome back 👋</h2>
-      <p class="sub">Sign in to continue to your workspace</p>
+      <h2>Sign in</h2>
+      <p class="sub">Use your work email and password.</p>
 
       <div class="banner error" id="err"></div>
 
@@ -477,7 +433,6 @@
 
       <div class="card-footer">
         <div class="fname">AB INFOTECH Task Manager</div>
-        <div class="ftag">Plan it. Track it. Ship it.</div>
         <div class="fpower">Powered by VIVONIX Digital Solutions</div>
       </div>
     </div>
@@ -603,7 +558,7 @@ function burstFlowers(){
   try{
     var layer = document.getElementById('flowerLayer');
     layer.innerHTML = '';
-    var emojis = ['🌸','✨','🎉','💐'];
+    var emojis = [];
     for (var i = 0; i < 10; i++){
       var s = document.createElement('span');
       s.className = 'flower';

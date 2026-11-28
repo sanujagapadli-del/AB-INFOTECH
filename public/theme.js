@@ -102,7 +102,89 @@
     return true;
   }
 
+  // ── Emoji clean-up: the UI uses one line-icon set, not emoji ──
+  // Runs a moment after ui-kit (which turns a button's leading emoji into an
+  // icon). Text + emoji → text only; an emoji-only button → line icon (or kept
+  // when there is no matching icon); a decorative emoji-only box → hidden.
+  // O2D status marks (⏳ ✓) in table cells and user-typed task text stay.
+  const EMO = /(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic})(?:️|‍\p{Extended_Pictographic}️?)*\s*/gu;
+  const KEEP_IN_TD = new Set(['⏳', '⌛', '✔', '✅', '❌']);
+  const ICON_OF = {
+    '💬': 'message-square', '🔗': 'external-link', '📷': 'camera', '📸': 'camera', '✏': 'pencil', '🗑': 'trash-2',
+    '👁': 'eye', '📎': 'paperclip', '📍': 'map-pin', '📞': 'phone', '📱': 'phone', '🔍': 'search', '🔎': 'search',
+    '📋': 'copy', '🔄': 'refresh-cw', '⬇': 'download', '📥': 'download', '📤': 'upload', '➕': 'plus', '✉': 'send',
+    '🔔': 'bell', '⚙': 'settings', '🧭': 'arrow-up-right', '⏳': 'clock', '⌛': 'clock', '💰': 'wallet', '💵': 'wallet', '🛒': 'shopping-cart', '🔧': 'wrench', '🛠': 'wrench', '📊': 'chart-column', '📈': 'chart-column', '🏠': 'house', '✓': 'check', '🔁': 'refresh-cw', '🗂': 'file-text', '📝': 'file-text', '🖨': 'file-text', '🎥': 'camera', '🎬': 'camera', 'ℹ': 'info', '⚠': 'triangle-alert', '❌': 'x', '✖': 'x', '✅': 'check', '✔': 'check',
+    '📄': 'file-text', '🧾': 'receipt', '🚚': 'truck', '📦': 'package', '🏪': 'store', '👤': 'user', '👥': 'users',
+    '📅': 'calendar', '🗓': 'calendar', '⏰': 'clock', '🕐': 'clock', '🔀': 'arrow-up-right', '↗': 'arrow-up-right'
+  };
+  const CLICKABLE = 'button, a, .btn, .action-btn, [onclick], [role="button"]';
+  const SKIP = 'script, style, textarea, input, select, option, svg, .dt-clamp, .kit-pop, [contenteditable]';
+  const lucide = name => { try { return LUCIDE[name] || ''; } catch (e) { return ''; } };
+  function cleanText(t) {
+    const txt = t.nodeValue;
+    if (!txt || !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(txt)) return;
+    const el = t.parentElement;
+    if (!el || el.closest(SKIP)) return;
+    const inTd = !!el.closest('td');
+    EMO.lastIndex = 0;
+    const out = txt.replace(EMO, m => (inTd && KEEP_IN_TD.has(m.trim().replace(/️/g, ''))) ? m : '');
+    if (out === txt) return;
+    if (out.trim()) {
+      // a button / tab label that starts with an emoji keeps a line icon in its place
+      const lead = /^\s*(\p{Extended_Pictographic}|[⬇⬆↻])/u.exec(txt);
+      const ctl = lead && el.closest('button, .btn, .tab, .action-btn');
+      const body = ctl && !ctl.querySelector('svg') && lucide(ICON_OF[lead[1]]);
+      if (body) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('class', 'th-ico th-ico-lead'); svg.setAttribute('aria-hidden', 'true');
+        svg.innerHTML = body;
+        t.parentNode.insertBefore(svg, t);
+        if (lead[1] === '🔄' && !ctl.title) ctl.title = 'Refresh'; // api() skips its cache on a Refresh click
+      }
+      t.nodeValue = out;
+      return;
+    }
+    // emoji-only text
+    const ctl = el.closest(CLICKABLE);
+    if (ctl && !ctl.textContent.replace(EMO, '').trim()) {
+      const key = txt.trim().replace(/️/g, '').slice(0, 2);
+      const body = lucide(ICON_OF[key] || ICON_OF[[...txt.trim()][0]]);
+      if (!body) return; // no matching icon: keep the emoji so the button still says something
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('class', 'th-ico'); svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = body;
+      t.parentNode.replaceChild(svg, t);
+      return;
+    }
+    t.nodeValue = '';
+    if (!el.textContent.trim() && !el.querySelector('img,svg,input,select,button,canvas')) el.classList.add('th-emo-gone');
+  }
+  function cleanIn(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { cleanText(root); return; }
+    if (root.nodeType !== 1 || root.closest && root.closest(SKIP)) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const list = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) list.push(n);
+    list.forEach(cleanText);
+  }
+  let pending = new Set(), timer = null;
+  function queue(n) { pending.add(n); if (!timer) timer = setTimeout(flush, 60); }
+  function flush() { timer = null; const l = [...pending]; pending = new Set(); l.forEach(n => { if (n.isConnected) cleanIn(n); }); }
+  function watchEmoji() {
+    cleanIn(document.body);
+    new MutationObserver(ms => ms.forEach(m => {
+      if (m.type === 'characterData') queue(m.target);
+      else m.addedNodes.forEach(queue);
+    })).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
   function start() {
+    setTimeout(watchEmoji, 80);
     addHeads();
     paint();
     const t = document.getElementById('topbarTitle');
