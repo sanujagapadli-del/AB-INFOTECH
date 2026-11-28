@@ -1231,6 +1231,7 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
 
 </style>
 <link rel="stylesheet" href="/ds.css" id="ds-css">
+<link rel="stylesheet" href="/theme.css" id="theme-css">
 </head>
 <body>
 
@@ -1238,54 +1239,37 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
      SIDEBAR
 ══════════════════════════════════════ -->
 <aside class="sidebar" id="sidebar">
-  <div class="sidebar-logo" style="position:relative">
-    <div class="logo-icon-only" style="background:#fff;border-radius:9px;padding:4px;width:40px;height:40px;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:opacity .22s;box-shadow:var(--shadow-sm)">
-      <img src="/logo-mark-sm.png" alt="AB INFOTECH" style="width:100%;height:100%;object-fit:contain"/>
-    </div>
-    <div class="logo-full-lockup" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);background:#fff;border-radius:9px;padding:5px 10px;opacity:0;transition:opacity .22s;box-shadow:var(--shadow-sm)">
-      <img src="/logo-horizontal-sm.png" alt="AB INFOTECH" style="height:26px;width:auto;display:block"/>
-    </div>
-    <button class="sb-pin" id="sbPinBtn" type="button" onclick="toggleSidebarPin()" title="Sidebar khula rakho (pin)" aria-label="Pin sidebar">
-      <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
-    </button>
+  <div class="sidebar-logo th-brand" onclick="navigate('dashboard',document.getElementById('nav-dashboard'))" style="cursor:pointer">
+    <div class="th-brand-mark"><img src="/logo-mark-sm.png" alt="AB INFOTECH"/></div>
+    <div class="th-brand-text"><b>AB INFOTECH</b><small>Task Manager · O2D</small></div>
   </div>
   <nav class="nav">
-    <div class="nav-item nav-search" onclick="openCmdk()" title="Search (Ctrl+K)">
-      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M21 21l-4.3-4.3"/></svg>
-      <span class="nav-label-text" style="display:flex;align-items:center;flex:1">Search<kbd>Ctrl K</kbd></span>
-    </div>
-    <div class="nav-item active" onclick="navigate('dashboard',this)">
+    <div class="nav-item active" onclick="navigate('dashboard',this)" id="nav-dashboard">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-      <span class="nav-label-text">Dashboard</span>
+      <span class="nav-label-text">Home</span>
     </div>
-    <div class="nav-item" onclick="navigate('alltasks',this)">
+    <div class="nav-section" data-sec="work">Work</div>
+    <div class="nav-item" onclick="navigate('alltasks',this)" id="nav-alltasks">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
       <span class="nav-label-text">All Tasks</span>
     </div>
     <div class="nav-item" id="nav-approvals" onclick="navigate('approvals',this)" style="position:relative">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-      <span class="nav-label-text">Approvals</span>
-      <span id="approvalBadge" style="display:none;position:absolute;top:6px;right:8px;background:var(--color-danger);color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;font-weight:700;align-items:center;justify-content:center">0</span>
-      <span id="transferBadge" style="display:none;position:absolute;top:6px;right:26px;background:var(--color-purple);color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;font-weight:700;align-items:center;justify-content:center">0</span>
+      <span class="nav-label-text">Approvals</span><span id="approvalBadge" style="display:none;position:absolute;top:6px;right:8px;background:var(--color-danger);color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;font-weight:700;align-items:center;justify-content:center">0</span><span id="transferBadge" style="display:none;position:absolute;top:6px;right:26px;background:var(--color-purple);color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;font-weight:700;align-items:center;justify-content:center">0</span>
     </div>
+    <div class="nav-section" data-sec="o2d">O2D System</div>
+    <div class="nav-item" id="nav-o2d-fms" style="display:none" onclick="navigate('o2d-fms',this)">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0l-1.5 5.5a2 2 0 01-1.94 1.5H7.44a2 2 0 01-1.94-1.5L4 13m16 0H4"/></svg>
+      <span class="nav-label-text">O2D FMS</span>
+    </div>
+    <div class="nav-item" id="nav-o2d-new-order" style="display:none" onclick="openNewO2dOrderModal()">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      <span class="nav-label-text">New Order</span>
+    </div>
+    <div class="nav-section" data-sec="admin">Admin</div>
     <div class="nav-item" id="nav-users" style="display:none" onclick="navigate('users',this)">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
       <span class="nav-label-text">Users</span>
-    </div>
-    <div class="nav-group" data-group="sales">
-      <div class="nav-group-head" onclick="toggleNavGroup('sales')" title="O2D System">
-        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.3 2.3c-.6.6-.2 1.7.7 1.7H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg><span class="nav-label-text">O2D System</span><svg class="nav-chev" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
-      </div>
-      <div class="nav-group-items">
-      <div class="nav-item" id="nav-o2d-fms" style="display:none" onclick="navigate('o2d-fms',this)">
-        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0l-1.5 5.5a2 2 0 01-1.94 1.5H7.44a2 2 0 01-1.94-1.5L4 13m16 0H4"/></svg>
-        <span class="nav-label-text">O2D FMS</span>
-      </div>
-      <div class="nav-item" id="nav-o2d-new-order" style="display:none" onclick="openNewO2dOrderModal()">
-        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-        <span class="nav-label-text">New Order</span>
-      </div>
-      </div>
     </div>
   </nav>
   <div class="sidebar-user" onclick="navigate('profile',null)" style="cursor:pointer">
@@ -1360,12 +1344,16 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
     <button class="mobile-menu-btn" id="mobileMenuBtn" onclick="toggleMobileSidebar()" aria-label="Menu">
       <span></span><span></span><span></span>
     </button>
+    <div class="th-crumb" id="thCrumb"><span>Home</span></div>
     <div class="topbar-title" id="topbarTitle">Dashboard</div>
     <button type="button" class="tb-search" id="tbSearch" onclick="openCmdk()" aria-label="Search — page, kaam ya dealer (Ctrl+K)">
       <span class="tb-search-ico"></span><span class="tb-search-text">Search — page, kaam, dealer…</span><kbd class="tb-kbd">Ctrl K</kbd>
     </button>
 
 
+    <span class="th-live" title="Data live hai"><i></i>Live</span>
+    <button type="button" class="btn btn-primary th-new" id="thNewBtn" onclick="thNewAction()" style="display:none"></button>
+    <div class="th-avatar" id="thAvatar" onclick="navigate('profile',null)" title="Profile">?</div>
     <div class="topbar-right" id="topbarActions"></div>
   </div>
 
@@ -1440,9 +1428,9 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
         <h3>Task Overview</h3>
         <div class="chart-wrap"><canvas id="dashChart"></canvas></div>
         <div style="display:flex;gap:12px;justify-content:center;margin-top:10px;font-size:11px;color:var(--gray-500)">
-          <span style="display:flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:50%;background:var(--color-success);display:inline-block"></span>Completed</span>
-          <span style="display:flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:50%;background:var(--color-danger);display:inline-block"></span>Pending</span>
-          <span style="display:flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:50%;background:var(--color-warning);display:inline-block"></span>Revised</span>
+          <span style="display:flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:50%;background:var(--th-chart-done,var(--color-success));display:inline-block"></span>Completed</span>
+          <span style="display:flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:50%;background:var(--th-chart-pending,var(--color-danger));display:inline-block"></span>Pending</span>
+          <span style="display:flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:50%;background:var(--th-chart-revised,var(--color-warning));display:inline-block"></span>Revised</span>
         </div>
       </div>
     </div>
@@ -3523,12 +3511,12 @@ async function loadDashboard() {
     // fails and every slice paints black. Resolve to the actual computed color first.
     const rootStyle = getComputedStyle(document.documentElement);
     const cssVar = name => rootStyle.getPropertyValue(name).trim();
-    const chartColors = [cssVar('--color-success'), cssVar('--color-danger'), cssVar('--color-warning')];
+    const chartColors = [cssVar('--th-chart-done') || cssVar('--color-success'), cssVar('--th-chart-pending') || cssVar('--color-danger'), cssVar('--th-chart-revised') || cssVar('--color-warning')];
     if (!window.Chart) chartReady().then(renderDash); // Chart.js still arriving: paint again once it has
     else dashChartInst = new Chart(document.getElementById('dashChart').getContext('2d'), {
-      type:'pie',
+      type:'doughnut',
       data:{labels:chartLabels,datasets:[{data:chartData,backgroundColor:chartColors,borderWidth:3,borderColor:'#fff',hoverOffset:6}]},
-      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw}`}}}}
+      options:{responsive:true,maintainAspectRatio:false,cutout:'66%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw}`}}}}
     });
 
     window._lastDashTasks = allTodayPending;
@@ -11225,5 +11213,6 @@ html.fest-day .topbar-title{color:var(--fest-c2)}
 <script src="/dashboard-fx.js" defer></script>
 <script src="/countup.js" defer></script>
 <script src="/ui-kit.js" defer></script>
+<script src="/theme.js" defer></script>
 </body>
 </html>
