@@ -265,6 +265,20 @@ const _dbReady = db.init()
   .then(async () => {
     if (!_usingMysql) return;
     console.log('  ✅ MySQL DB ready');
+    // First admin: a fresh database has no users. With ADMIN_EMAIL + ADMIN_PASSWORD
+    // set, create that admin once (only while no admin exists; never overwrites).
+    try {
+      const adminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+      const adminPass = String(process.env.ADMIN_PASSWORD || '');
+      if (adminEmail && adminPass) {
+        const [[a]] = await db.query("SELECT COUNT(*) AS n FROM users WHERE role='admin'");
+        if (!Number(a.n)) {
+          await db.query("INSERT INTO users (name, email, password, role, department, is_active) VALUES (?,?,?,?,?,1)",
+            [process.env.ADMIN_NAME || 'Admin', adminEmail, hashPassword(adminPass), 'admin', 'Admin']);
+          console.log(`  👑 First admin created: ${adminEmail}`);
+        }
+      }
+    } catch (e) { console.warn('  ⚠️ First-admin setup skipped:', e.message); }
     // Migration: set is_active=1 for users where it is null/empty (added after initial deploy)
     try {
       const [rows] = await db.query('SELECT id, is_active FROM users');
