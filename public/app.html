@@ -2395,7 +2395,7 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
     <div id="noStep1">
       <div class="form-group">
         <label>Counter / Dealer Name <span style="color:var(--color-danger)">*</span></label>
-        <input type="text" id="noCounterName" list="noCounterNameList" oninput="onO2dCounterNameInput()" placeholder="Type karke list se dealer chunein" style="width:100%;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box"/>
+        <input type="text" id="noCounterName" list="noCounterNameList" autocomplete="off" oninput="onO2dCounterNameInput()" placeholder="Type karke list se dealer chunein" style="width:100%;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box"/>
         <datalist id="noCounterNameList"></datalist>
         <button type="button" id="noAddDealerBtn" class="btn btn-outline btn-sm" style="display:none;margin-top:6px" onclick="openAddDealerFromOrder()">+ Naya dealer jodo</button>
       </div>
@@ -9509,7 +9509,7 @@ function o2dOpenAdminEdit(orderNo) {
   vrlModal('o2dAdminEditModal', `${scotModalHead('o2dAdminEditModal', `✏️ Order Edit — ${esc(o.orderNo)}`)}
     <div style="font-size:12px;color:var(--gray-500);margin:-4px 0 6px">Sirf Admin · kisi bhi step par · ho chuke steps, bill, photos waise hi rahenge</div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px">
-      <div>${L('Counter Name *')}<input id="oaeCounter" list="noCounterNameList" value="${esc(o.counterName || '')}" style="${IN}"/></div>
+      <div>${L('Counter Name *')}<input id="oaeCounter" list="noCounterNameList" autocomplete="off" value="${esc(o.counterName || '')}" style="${IN}"/></div>
       <div>${L('Area')}<input id="oaeArea" value="${esc(o.area || '')}" style="${IN}"/></div>
       <div>${L('Order By')}<input id="oaeOrderBy" value="${esc(o.orderBy || '')}" style="${IN}"/></div>
       <div>${L('Payment Terms')}<input id="oaeTerms" value="${esc(o.paymentTerms || '')}" style="${IN}"/></div>

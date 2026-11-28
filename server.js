@@ -712,6 +712,7 @@ function getTable(type) {
 function sendServerError(res, err) {
   const rq = res.req || {};
   if (err && err.code === 'NO_DB') return res.status(503).json({ error: 'Database abhi set nahi hai — admin se DB setup karwayein.' });
+  if (err && err.code === 'NOT_CONFIGURED') return res.status(503).json({ error: err.message });
   console.error(`[500] ${rq.method || ''} ${rq.originalUrl || rq.url || ''} user=${rq.session ? rq.session.userId : '-'}`, err);
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
 }
@@ -863,7 +864,12 @@ if (!process.env.VERCEL && _hasGoogleCreds) (async () => {
 // Service accounts have no storage quota of their own, so uploads only work
 // inside a Shared Drive the account has been added to as a member.
 // ══════════════════════════════════════════════════════
-const SFMS_PHOTOS_DRIVE_ID = '0APU6dyk7HwhXUk9PVA';
+const SFMS_PHOTOS_DRIVE_ID = (process.env.DRIVE_FOLDER_ID || '').trim(); // Shared Drive / folder for uploads
+// Google sheets / files of this company — all from env (blank = feature off).
+function needCfg(value, name) {
+  if (!value) throw Object.assign(new Error(`${name} set nahi hai — hosting ke environment variables mein ${name} daalein`), { code: 'NOT_CONFIGURED' });
+  return value;
+}
 let _driveClient = null;
 async function getDriveClient() {
   if (_driveClient) return _driveClient;
@@ -886,7 +892,7 @@ async function uploadBufferToDrive(buffer, filename, mimeType, { public: isPubli
   const { Readable } = require('stream');
   const drive = await getDriveClient();
   const created = await drive.files.create({
-    requestBody: { name: filename, parents: [SFMS_PHOTOS_DRIVE_ID] },
+    requestBody: { name: filename, parents: [needCfg(SFMS_PHOTOS_DRIVE_ID, 'DRIVE_FOLDER_ID')] },
     media: { mimeType, body: Readable.from(buffer) },
     supportsAllDrives: true,
     fields: 'id'
@@ -981,7 +987,7 @@ app.post('/api/upload-photo', requireAuth, async (req, res) => {
 // the xlsx library instead. Cached since it only changes when someone
 // re-uploads it.
 // ══════════════════════════════════════════════════════
-const MASTER_WORKBOOK_FILE_ID = '1zAcazPtIhM3MsPBLKy0m8f_P3D9JoZeH';
+const MASTER_WORKBOOK_FILE_ID = (process.env.MASTER_WORKBOOK_FILE_ID || '').trim();
 let _masterWorkbookCache = null; // { products, dealerNames, ts }
 // Downloading this file is the slow part (~5s, mostly Drive API network
 // time, not parsing) — cache long since it's a manually re-uploaded
@@ -996,10 +1002,11 @@ const MASTER_WORKBOOK_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 // workbook above (verified: identical codes/names for every row checked).
 // Matched by Product Code rather than name — exact and immune to any
 // wording drift between the two sources.
-const WARRANTY_SHEET_ID = '18osb6xZEXktc1_tG_Y1SzE4Rg6QnlLoQj05if2DYUeo';
+const WARRANTY_SHEET_ID = (process.env.WARRANTY_SHEET_ID || '').trim();
 const WARRANTY_TAB = 'Warranty Sheet';
 let _warrantyMapCache = null; // { code: months }, ts
 async function getWarrantyMonthsMap() {
+  if (!WARRANTY_SHEET_ID) return {};
   if (_warrantyMapCache && (Date.now() - _warrantyMapCache.ts) < MASTER_WORKBOOK_CACHE_TTL_MS) return _warrantyMapCache.map;
   const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
   // Row 1 is a title banner, row 2 is the header, data starts row 3.
@@ -1017,6 +1024,7 @@ async function getWarrantyMonthsMap() {
 }
 
 async function getMasterWorkbookData() {
+  if (!MASTER_WORKBOOK_FILE_ID) return { products: [], dealerNames: [], spareParts: [], vendors: [], ts: Date.now() };
   if (_masterWorkbookCache && (Date.now() - _masterWorkbookCache.ts) < MASTER_WORKBOOK_CACHE_TTL_MS) return _masterWorkbookCache;
   const XLSX = require('xlsx'); // lazy — a fairly heavy lib, no reason to pay its load cost on every cold start
   const [drive, warrantyMap] = [await getDriveClient(), await getWarrantyMonthsMap()];
@@ -1076,7 +1084,7 @@ async function getMasterWorkbookData() {
 // Client 2026-11-23: "product name add dropdown me nhi aa rha" — an item added in IMS (Stock) now shows here too
 // (finished goods; spares go to the Service spare list). Names merged away in IMS (🔀 Merge) are left out.
 async function imsCatalogForDropdowns() {
-  const [items] = await withStockTable(() => db.query('SELECT item_code, description, category FROM ajanta_stock_items ORDER BY description')).catch(() => [[]]);
+  const [items] = await withStockTable(() => db.query('SELECT item_code, description, category FROM stock_items ORDER BY description')).catch(() => [[]]);
   const hidden = await stockMergedKeys();
   return { items: items.filter(i => String(i.description || '').trim() && !hidden.has(stockNameKey(i.description))), hidden };
 }
@@ -2428,7 +2436,7 @@ function sfmsNormalizeMobile(mobile) {
 }
 
 // The gateway's session id is NOT stable — it gets a brand-new id every
-// time the linked phone reconnects (confirmed live: the same "Ajanta"
+// time the linked phone reconnects (confirmed live: the same company
 // number came back as a different session id after a routine disconnect/
 // reconnect). A fixed MYAPI_SESSION_ID env var would silently go stale and
 // break every send until someone noticed, so the connected session is
@@ -2696,7 +2704,8 @@ function fmsOpenOnly(list, stub) {
 // intake spreadsheet; that formula has been flattened to static values so
 // this sheet is now self-contained (New Order appends straight into it, no
 // other spreadsheet involved).
-const O2D_SHEET_ID = '1UWGXIuB4Igl4siTzbSP9RmtV5EcnubkW2-MJtMu4lbY';
+const O2D_SHEET_ID = (process.env.O2D_SHEET_ID || '').trim();
+const o2dSheetId = () => needCfg(O2D_SHEET_ID, 'O2D_SHEET_ID');
 const O2D_TAB = 'Master.';
 const O2D_DATA_START_ROW = 7;
 const O2D_LAST_COL = 'BM';
@@ -2817,6 +2826,7 @@ async function getO2dOrders() {
 }
 
 async function readO2dOrdersFromSheet() {
+  if (!O2D_SHEET_ID) return []; // no O2D sheet set yet → no orders
   {
     const stepDoersMap = await getO2dStepDoersMap();
     const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
@@ -2824,7 +2834,7 @@ async function readO2dOrdersFromSheet() {
     for (let attempt = 0; ; attempt++) {
       try {
         result = await sheetsApi.spreadsheets.values.get({
-          spreadsheetId: O2D_SHEET_ID,
+          spreadsheetId: o2dSheetId(),
           range: `'${O2D_TAB}'!A${O2D_DATA_START_ROW}:${O2D_LAST_COL}`,
           valueRenderOption: 'UNFORMATTED_VALUE'
         });
@@ -3025,12 +3035,13 @@ app.get('/api/o2d-fms', requireAuth, async (req, res) => {
 
 // ── Customer outstanding lookup (Tally debtors report sheet) ──
 // Sheet has just [Party Name, Debit/Outstanding] rows — no credit limit column.
-const O2D_DEBTORS_SHEET_ID = '1oCGFCvCwuZRLHa_OV3Ae9PMjiaBr9VpAxCi3uMjqb-k';
+const O2D_DEBTORS_SHEET_ID = (process.env.O2D_DEBTORS_SHEET_ID || '').trim();
 const O2D_DEBTORS_TAB = 'Sheet1';
 let _debtorsCache = null; // { map, ts }
 const DEBTORS_CACHE_TTL_MS = 10 * 60 * 1000; // sheet is a daily Tally export, no need to re-read often
 
 async function getDebtorsMap() {
+  if (!O2D_DEBTORS_SHEET_ID) return {};
   if (_debtorsCache && (Date.now() - _debtorsCache.ts) < DEBTORS_CACHE_TTL_MS) return _debtorsCache.map;
   try {
     const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
@@ -3645,10 +3656,10 @@ async function canAccessPriceCatalogue(req) {
 }
 
 
-// ── Stock (Ajanta appliance stock — fans, blenders etc.) ─────────────────
+// ── Stock (company appliance stock — fans, blenders etc.) ─────────────────
 async function ensureStockTable() {
   await db.query(`
-    CREATE TABLE IF NOT EXISTS ajanta_stock_items (
+    CREATE TABLE IF NOT EXISTS stock_items (
       id INT AUTO_INCREMENT PRIMARY KEY,
       item_code VARCHAR(32) NOT NULL UNIQUE,
       description VARCHAR(255) NOT NULL,
@@ -3667,16 +3678,10 @@ async function withStockTable(fn) {
 }
 
 
-// ── Stock Inward/Outward ledger ───────────────────────────────────────────
-
-
-// ── IMS ⇄ FMS link + Daily Register ───────────────────────────────────────
-
-
-// 'Ajanta Ceiling Fan 48" Runner Brown' and 'Ceiling Fan48" Runner Brown'
-// → the same key.
+// Product name → match key: lower case, letters and digits only
+// ('Ceiling Fan 48"' and 'ceiling fan48' → the same key).
 function stockNameKey(name) {
-  return String(name || '').toLowerCase().replace(/^\s*ajanta\s+/, '').replace(/[^a-z0-9]/g, '').slice(0, 191);
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 191);
 }
 
 
@@ -3690,7 +3695,7 @@ function stockNameKey(name) {
 // this just displays the latest synced snapshot — same viewing
 // permission as Price List & Catalogue.
 // ══════════════════════════════════════════════════════
-const BILLS_RECEIVABLE_SHEET_ID = '1uXHUmSzX7nAM2fYS3lf5NzIgfVDEbccgHXQuTODHS1Y'; // "O2D Bills Receivable (Tally Sync)" — switched here 24-Sep-2026
+const BILLS_RECEIVABLE_SHEET_ID = (process.env.BILLS_RECEIVABLE_SHEET_ID || '').trim();
 // ── Tally data straight from the Tally PC (client, 2026-10-17: "bina sheet ke
 // direct"). tally-sync.js pushes every tab (same rows it used to write to the
 // Google Sheet, header first) to /api/tally/push in parts; readers below go
@@ -3726,6 +3731,7 @@ async function tallyValuesGet(range) {
       }
     } catch (e) { if (e.code !== 'ER_NO_SUCH_TABLE') throw e; }
   }
+  if (!BILLS_RECEIVABLE_SHEET_ID) return { data: { values: [] } };
   const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
   return sheetsApi.spreadsheets.values.get({ spreadsheetId: BILLS_RECEIVABLE_SHEET_ID, range });
 }
@@ -4337,7 +4343,7 @@ app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
     // new order there — it then showed as already billed / at In-Out with the
     // old bill no. (Ord-0297 / 0298 on 2026-11-02).
     const allCols = await sheetsApi.spreadsheets.values.get({
-      spreadsheetId: O2D_SHEET_ID, range: `'${O2D_TAB}'!A${O2D_DATA_START_ROW}:${O2D_LAST_COL}`, valueRenderOption: 'UNFORMATTED_VALUE'
+      spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!A${O2D_DATA_START_ROW}:${O2D_LAST_COL}`, valueRenderOption: 'UNFORMATTED_VALUE'
     });
     const allRows = allCols.data.values || [];
     let maxOrderNo = 0, maxOrderId = 0, lastUsed = O2D_DATA_START_ROW - 1;
@@ -4396,15 +4402,15 @@ app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
     // blank rows are added at the very end first when the order doesn't fit
     // (nothing shifts, the ARRAYFORMULA just spills into them). 2026-11-03: grid
     // was exactly full at 602 rows → "exceeds grid limits" on every New Order.
-    const meta = await sheetsApi.spreadsheets.get({ spreadsheetId: O2D_SHEET_ID, fields: 'sheets.properties(sheetId,title,gridProperties.rowCount)' });
+    const meta = await sheetsApi.spreadsheets.get({ spreadsheetId: o2dSheetId(), fields: 'sheets.properties(sheetId,title,gridProperties.rowCount)' });
     const tab = meta.data.sheets.find(t => t.properties.title === O2D_TAB);
     const gridRows = tab.properties.gridProperties.rowCount;
     if (lastUsed + rows.length > gridRows) {
-      await sheetsApi.spreadsheets.batchUpdate({ spreadsheetId: O2D_SHEET_ID, requestBody: { requests: [
+      await sheetsApi.spreadsheets.batchUpdate({ spreadsheetId: o2dSheetId(), requestBody: { requests: [
         { appendDimension: { sheetId: tab.properties.sheetId, dimension: 'ROWS', length: lastUsed + rows.length - gridRows + 200 } }] } });
     }
     await sheetsApi.spreadsheets.values.update({
-      spreadsheetId: O2D_SHEET_ID,
+      spreadsheetId: o2dSheetId(),
       range: `'${O2D_TAB}'!A${lastUsed + 1}:R${lastUsed + rows.length}`,
       valueInputOption: 'RAW',
       requestBody: { values: rows }
@@ -4478,7 +4484,7 @@ async function writeO2dStepForOrder(sheetsApi, orderNo, stepNum, body) {
   // available for post-write side effects (e.g. WhatsApp-ing the dealer
   // when the bill is uploaded) without a second round trip.
   const keyCols = await sheetsApi.spreadsheets.values.get({
-    spreadsheetId: O2D_SHEET_ID, range: `'${O2D_TAB}'!C${O2D_DATA_START_ROW}:${stepDef.status}`, valueRenderOption: 'UNFORMATTED_VALUE'
+    spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!C${O2D_DATA_START_ROW}:${stepDef.status}`, valueRenderOption: 'UNFORMATTED_VALUE'
   });
   const keyRows = keyCols.data.values || [];
   const cOffset = colToIdx('C');
@@ -4518,7 +4524,7 @@ async function writeO2dStepForOrder(sheetsApi, orderNo, stepNum, body) {
   });
 
   await sheetsApi.spreadsheets.values.batchUpdate({
-    spreadsheetId: O2D_SHEET_ID,
+    spreadsheetId: o2dSheetId(),
     requestBody: { valueInputOption: 'RAW', data: batchData }
   });
 
@@ -4534,7 +4540,7 @@ async function writeO2dStepForOrder(sheetsApi, orderNo, stepNum, body) {
     const rowNums = splitRows.map(s => s.origRow);
     const minRow = Math.min(...rowNums), maxRow = Math.max(...rowNums);
     const wide = await sheetsApi.spreadsheets.values.get({
-      spreadsheetId: O2D_SHEET_ID, range: `'${O2D_TAB}'!B${minRow}:R${maxRow}`, valueRenderOption: 'UNFORMATTED_VALUE'
+      spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!B${minRow}:R${maxRow}`, valueRenderOption: 'UNFORMATTED_VALUE'
     });
     const wideRows = wide.data.values || [];
     const bOffset = colToIdx('B');
@@ -4557,7 +4563,7 @@ async function writeO2dStepForOrder(sheetsApi, orderNo, stepNum, body) {
     if (cloneRows.length) {
       if (shrinkData.length) {
         await sheetsApi.spreadsheets.values.batchUpdate({
-          spreadsheetId: O2D_SHEET_ID, requestBody: { valueInputOption: 'RAW', data: shrinkData }
+          spreadsheetId: o2dSheetId(), requestBody: { valueInputOption: 'RAW', data: shrinkData }
         });
       }
       // The short pcs are NOT made into an order any more (client 2026-11-17: "iska order nahi banana chahta, ye
@@ -4576,7 +4582,7 @@ async function writeO2dStepForOrder(sheetsApi, orderNo, stepNum, body) {
       // on the same order can each fall short, each getting its own suffix)
       // and the next Order Id, same claiming scheme as add-order-items.
       const existing = await sheetsApi.spreadsheets.values.get({
-        spreadsheetId: O2D_SHEET_ID, range: `'${O2D_TAB}'!Q${O2D_DATA_START_ROW}:R`, valueRenderOption: 'UNFORMATTED_VALUE'
+        spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!Q${O2D_DATA_START_ROW}:R`, valueRenderOption: 'UNFORMATTED_VALUE'
       });
       const existingRows = existing.data.values || [];
       const splitPrefix = `${orderNo}-P`;
@@ -4599,7 +4605,7 @@ async function writeO2dStepForOrder(sheetsApi, orderNo, stepNum, body) {
       // (client 2026-11-17, Ord-0450-P1: "account to already ok hai, tabhi to aage gaya").
       if (firstClone) {
         const acc = O2D_STEPS[0];
-        await sheetsApi.spreadsheets.values.batchUpdate({ spreadsheetId: O2D_SHEET_ID, requestBody: { valueInputOption: 'RAW',
+        await sheetsApi.spreadsheets.values.batchUpdate({ spreadsheetId: o2dSheetId(), requestBody: { valueInputOption: 'RAW',
           data: cloneRows.flatMap((_, i) => [{ range: `'${O2D_TAB}'!${acc.actual}${firstClone + i}`, values: [[now]] }, { range: `'${O2D_TAB}'!${acc.status}${firstClone + i}`, values: [['Yes']] }]) } });
       }
     }
@@ -4626,17 +4632,17 @@ async function o2dWriteRowsAtEnd(sheetsApi, rows) {
     const [[lk]] = await lockConn.query("SELECT GET_LOCK('o2d_new_order', 20) AS ok");
     if (!lk || lk.ok !== 1) { const e = new Error('Abhi ek aur order save ho raha hai — 1 minute baad dobara try karein'); e.status = 503; throw e; }
     const all = await sheetsApi.spreadsheets.values.get({
-      spreadsheetId: O2D_SHEET_ID, range: `'${O2D_TAB}'!A${O2D_DATA_START_ROW}:${O2D_LAST_COL}`, valueRenderOption: 'UNFORMATTED_VALUE' });
+      spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!A${O2D_DATA_START_ROW}:${O2D_LAST_COL}`, valueRenderOption: 'UNFORMATTED_VALUE' });
     let lastUsed = O2D_DATA_START_ROW - 1;
     (all.data.values || []).forEach((r, i) => { if (r.some(v => v !== '' && v != null)) lastUsed = O2D_DATA_START_ROW + i; });
-    const meta = await sheetsApi.spreadsheets.get({ spreadsheetId: O2D_SHEET_ID, fields: 'sheets.properties(sheetId,title,gridProperties.rowCount)' });
+    const meta = await sheetsApi.spreadsheets.get({ spreadsheetId: o2dSheetId(), fields: 'sheets.properties(sheetId,title,gridProperties.rowCount)' });
     const tab = meta.data.sheets.find(t => t.properties.title === O2D_TAB);
     const gridRows = tab.properties.gridProperties.rowCount;
     if (lastUsed + rows.length > gridRows) {
-      await sheetsApi.spreadsheets.batchUpdate({ spreadsheetId: O2D_SHEET_ID, requestBody: { requests: [
+      await sheetsApi.spreadsheets.batchUpdate({ spreadsheetId: o2dSheetId(), requestBody: { requests: [
         { appendDimension: { sheetId: tab.properties.sheetId, dimension: 'ROWS', length: lastUsed + rows.length - gridRows + 200 } }] } });
     }
-    await sheetsApi.spreadsheets.values.update({ spreadsheetId: O2D_SHEET_ID, range: `'${O2D_TAB}'!A${lastUsed + 1}:R${lastUsed + rows.length}`,
+    await sheetsApi.spreadsheets.values.update({ spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!A${lastUsed + 1}:R${lastUsed + rows.length}`,
       valueInputOption: 'RAW', requestBody: { values: rows } });
     return lastUsed + 1;
   } finally {
@@ -4666,7 +4672,7 @@ app.post('/api/o2d-fms/add-order-items', requireAuth, async (req, res) => {
 
     if (hasProducts) {
       const existing = await sheetsApi.spreadsheets.values.get({
-        spreadsheetId: O2D_SHEET_ID, range: `'${O2D_TAB}'!A${O2D_DATA_START_ROW}:R`, valueRenderOption: 'UNFORMATTED_VALUE'
+        spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!A${O2D_DATA_START_ROW}:R`, valueRenderOption: 'UNFORMATTED_VALUE'
       });
       const existingRows = existing.data.values || [];
       const template = existingRows.find(r => (r[16] || '') === orderNo); // Q = Order No.
@@ -4894,7 +4900,7 @@ async function canEditO2dOrder(req) {
 
 async function readO2dOrderRows(sheetsApi, orderNo, lastCol) {
   const resp = await sheetsApi.spreadsheets.values.get({
-    spreadsheetId: O2D_SHEET_ID, range: `'${O2D_TAB}'!A${O2D_DATA_START_ROW}:${lastCol}`, valueRenderOption: 'UNFORMATTED_VALUE'
+    spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!A${O2D_DATA_START_ROW}:${lastCol}`, valueRenderOption: 'UNFORMATTED_VALUE'
   });
   const out = [];
   (resp.data.values || []).forEach((r, i) => { if ((r[colToIdx('Q')] || '') === orderNo && r[colToIdx('R')]) out.push({ row: O2D_DATA_START_ROW + i, r }); });
@@ -4962,7 +4968,7 @@ app.post('/api/o2d-fms/order/:orderNo/restart', requireAuth, async (req, res) =>
     if (!lines.length) return res.status(404).json({ error: `Order ${orderNo} not found` });
     const cols = O2D_STEPS.flatMap(s => [s.actual, s.status, ...s.extra.map(e => e.col)]);
     const ranges = lines.flatMap(l => cols.map(c => `'${O2D_TAB}'!${c}${l.row}`));
-    await sheetsApi.spreadsheets.values.batchClear({ spreadsheetId: O2D_SHEET_ID, requestBody: { ranges } });
+    await sheetsApi.spreadsheets.values.batchClear({ spreadsheetId: o2dSheetId(), requestBody: { ranges } });
     await withO2dOrderTables(async () => {
       await db.query(
         `INSERT INTO o2d_order_flags (order_no, restart_count, restarted_by, restarted_at) VALUES (?,1,?,NOW())
@@ -5021,7 +5027,7 @@ app.post('/api/o2d-fms/short-items/process', requireAuth, async (req, res) => {
     try {
       const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets']);
       const existing = await sheetsApi.spreadsheets.values.get({
-        spreadsheetId: O2D_SHEET_ID, range: `'${O2D_TAB}'!Q${O2D_DATA_START_ROW}:R`, valueRenderOption: 'UNFORMATTED_VALUE' });
+        spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!Q${O2D_DATA_START_ROW}:R`, valueRenderOption: 'UNFORMATTED_VALUE' });
       const existingRows = existing.data.values || [];
       let maxOrderId = 0;
       existingRows.forEach(r => { const m = String(r[1] || '').match(/Order-(\d+)/); if (m) maxOrderId = Math.max(maxOrderId, parseInt(m[1], 10)); });
@@ -5136,7 +5142,7 @@ app.post('/api/o2d-fms/order/:orderNo/remove-item', requireAuth, async (req, res
     if (line.r[colToIdx(billStep.status)]) return res.status(400).json({ error: 'Bill ban chuka hai — ab item nahi hata sakte' });
     if (lines.length < 2) return res.status(400).json({ error: 'Order ka akela item hai — poora order Cancel karein' });
     const cols = ['A:R', ...O2D_STEPS.flatMap(s => [s.actual, s.status, ...s.extra.map(e => e.col)])];
-    await sheetsApi.spreadsheets.values.batchClear({ spreadsheetId: O2D_SHEET_ID, requestBody: { ranges: cols.map(c => c.includes(':') ? `'${O2D_TAB}'!A${row}:R${row}` : `'${O2D_TAB}'!${c}${row}`) } });
+    await sheetsApi.spreadsheets.values.batchClear({ spreadsheetId: o2dSheetId(), requestBody: { ranges: cols.map(c => c.includes(':') ? `'${O2D_TAB}'!A${row}:R${row}` : `'${O2D_TAB}'!${c}${row}`) } });
     res.json({ success: true });
   } catch (err) {
     if (err.code === 403) return res.status(400).json({ error: 'Access denied — please share the O2D sheet with the service account.' });
@@ -5178,11 +5184,11 @@ app.put('/api/o2d-fms/order/:orderNo/items', requireAuth, async (req, res) => {
       data.push({ range: `'${O2D_TAB}'!M${l.row}:O${l.row}`, values: [[String(e.productName).trim(), e.rate === '' || e.rate === undefined ? '' : num(e.rate), num(e.qty)]] });
     }
     if (adds.length && !lines.some(atBill)) return res.status(400).json({ error: 'Items can only be added while the order is at Make Bill' });
-    if (data.length) await sheetsApi.spreadsheets.values.batchUpdate({ spreadsheetId: O2D_SHEET_ID, requestBody: { valueInputOption: 'RAW', data } });
+    if (data.length) await sheetsApi.spreadsheets.values.batchUpdate({ spreadsheetId: o2dSheetId(), requestBody: { valueInputOption: 'RAW', data } });
 
     if (adds.length) {
       const t = lines[0].r;
-      const ids = await sheetsApi.spreadsheets.values.get({ spreadsheetId: O2D_SHEET_ID, range: `'${O2D_TAB}'!R${O2D_DATA_START_ROW}:R`, valueRenderOption: 'UNFORMATTED_VALUE' });
+      const ids = await sheetsApi.spreadsheets.values.get({ spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!R${O2D_DATA_START_ROW}:R`, valueRenderOption: 'UNFORMATTED_VALUE' });
       let maxOrderId = 0;
       (ids.data.values || []).forEach(r => { const m = String(r[0] || '').match(/Order-(\d+)/); if (m) maxOrderId = Math.max(maxOrderId, parseInt(m[1], 10)); });
       const now = sfmsDateToSerial(new Date());
@@ -5201,7 +5207,7 @@ app.put('/api/o2d-fms/order/:orderNo/items', requireAuth, async (req, res) => {
           stepData.push({ range: `'${O2D_TAB}'!${s.actual}${first + i}`, values: [[now]] });
           stepData.push({ range: `'${O2D_TAB}'!${s.status}${first + i}`, values: [['Yes']] });
         }));
-        await sheetsApi.spreadsheets.values.batchUpdate({ spreadsheetId: O2D_SHEET_ID, requestBody: { valueInputOption: 'RAW', data: stepData } });
+        await sheetsApi.spreadsheets.values.batchUpdate({ spreadsheetId: o2dSheetId(), requestBody: { valueInputOption: 'RAW', data: stepData } });
       }
     }
     res.json({ success: true });
@@ -5251,15 +5257,15 @@ app.put('/api/o2d-fms/order/:orderNo/admin-edit', requireAuth, requireAdmin, asy
       data.push({ range: `'${O2D_TAB}'!C${l.row}:D${l.row}`, values: [header] });
       data.push({ range: `'${O2D_TAB}'!J${l.row}:L${l.row}`, values: [tail] });
     });
-    if (data.length) await sheetsApi.spreadsheets.values.batchUpdate({ spreadsheetId: O2D_SHEET_ID, requestBody: { valueInputOption: 'RAW', data } });
+    if (data.length) await sheetsApi.spreadsheets.values.batchUpdate({ spreadsheetId: o2dSheetId(), requestBody: { valueInputOption: 'RAW', data } });
     if (drop.size) {
       const cols = ['A:R', ...stepCols];
       const ranges = [...drop].flatMap(row => cols.map(c => c.includes(':') ? `'${O2D_TAB}'!A${row}:R${row}` : `'${O2D_TAB}'!${c}${row}`));
-      await sheetsApi.spreadsheets.values.batchClear({ spreadsheetId: O2D_SHEET_ID, requestBody: { ranges } });
+      await sheetsApi.spreadsheets.values.batchClear({ spreadsheetId: o2dSheetId(), requestBody: { ranges } });
     }
     if (adds.length) {
       const t = (kept[0] || lines[0]).r;
-      const ids = await sheetsApi.spreadsheets.values.get({ spreadsheetId: O2D_SHEET_ID, range: `'${O2D_TAB}'!R${O2D_DATA_START_ROW}:R`, valueRenderOption: 'UNFORMATTED_VALUE' });
+      const ids = await sheetsApi.spreadsheets.values.get({ spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!R${O2D_DATA_START_ROW}:R`, valueRenderOption: 'UNFORMATTED_VALUE' });
       let next = 1;
       (ids.data.values || []).forEach(r => { const m = String(r[0] || '').match(/Order-(\d+)/); if (m) next = Math.max(next, parseInt(m[1], 10) + 1); });
       const rows = [];
@@ -5276,7 +5282,7 @@ app.put('/api/o2d-fms/order/:orderNo/admin-edit', requireAuth, requireAdmin, asy
           const v = t[colToIdx(c)];
           if (v !== undefined && v !== '') stepData.push({ range: `'${O2D_TAB}'!${c}${first + i}`, values: [[v]] });
         }));
-        if (stepData.length) await sheetsApi.spreadsheets.values.batchUpdate({ spreadsheetId: O2D_SHEET_ID, requestBody: { valueInputOption: 'RAW', data: stepData } });
+        if (stepData.length) await sheetsApi.spreadsheets.values.batchUpdate({ spreadsheetId: o2dSheetId(), requestBody: { valueInputOption: 'RAW', data: stepData } });
       }
     }
     console.log(`O2D admin edit ${orderNo} by ${req.session.name}: ${data.length} ranges, ${drop.size} dropped, ${adds.length} added`);
