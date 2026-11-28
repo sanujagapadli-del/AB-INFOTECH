@@ -110,11 +110,11 @@ app.use((req, res, next) => {
   });
   next();
 });
-// 2) Pages and static files are the same for everyone (login is checked by
-//    /api/me), so Vercel's CDN may keep them: s-maxage lets the CDN answer
-//    without running the function, max-age=0 makes browsers re-check every
-//    time, and a new deployment clears the CDN — users still get new code.
-const CDN_CACHE = 'public, max-age=0, s-maxage=31536000';
+// 2) Pages and static files: browsers and any CDN in front (Hostinger) must
+//    re-check every time (ETag → a cheap 304 when nothing changed), so a new
+//    deployment shows up at once. (The old year-long s-maxage relied on
+//    Vercel clearing its CDN on deploy; Hostinger's CDN doesn't.)
+const CDN_CACHE = 'no-cache';
 
 // Basic browser hardening (vendor portal is used from outside the company):
 // no framing by other sites, no MIME sniffing, no full URLs leaked onward.
