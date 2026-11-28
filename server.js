@@ -378,7 +378,7 @@ function delegationEmailHtml({ assigneeName, assignerName, desc, dueDate, priori
         ${remarks ? `<tr><td style="padding:8px;background:#f0f4f8;"><b>Remarks</b></td><td style="padding:8px;">${remarks}</td></tr>` : ''}
       </table>
       <a href="${appUrl}" style="display:inline-block;background:#1976d2;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-weight:600;">Open Task Manager</a>
-      <p style="color:#777;font-size:12px;margin-top:30px;">This is an automated email from Ajanta Appliances Task Manager.</p>
+      <p style="color:#777;font-size:12px;margin-top:30px;">This is an automated email from AB INFOTECH Task Manager.</p>
     </div>
   </div>`;
 }
@@ -2402,7 +2402,7 @@ function sfmsDateToSerial(date) {
   return (date.getTime() + IST_OFFSET_MS - Date.UTC(1899, 11, 30)) / 86400000;
 }
 
-const SFMS_GOOGLE_REVIEW_URL = 'https://share.google/VAuHJcPuwpV8SGWWP';
+const SFMS_GOOGLE_REVIEW_URL = (process.env.GOOGLE_REVIEW_URL || '').trim(); // optional — blank = no review line in messages
 
 function sfmsNormalizeMobile(mobile) {
   const digits = String(mobile || '').replace(/\D/g, '');
@@ -2492,7 +2492,7 @@ async function sendWhatsApp(mobile, text, media, timeoutMs = MYAPI_SEND_TIMEOUT_
     // The gateway's own wording for a dropped linked-device session is
     // cryptic ("Session ... not connected") — say what actually fixes it.
     const err = new Error(/not connected|not active|offline/i.test(msg)
-      ? 'WhatsApp is disconnected — re-scan the QR code in MYAPI to reconnect the Ajanta number.'
+      ? 'WhatsApp is disconnected — re-scan the QR code in MYAPI to reconnect the company number.'
       : `WhatsApp: ${msg}`);
     err.isWhatsApp = true; // safe to show the user as-is (see sendWhatsAppError)
     throw err;
@@ -2634,7 +2634,7 @@ app.post('/api/o2d-fms/team-group/test', requireAuth, requireAdmin, async (req, 
     const raw = await getAppSetting(O2D_TEAM_GROUP_SETTING);
     const group = raw ? JSON.parse(raw) : null;
     if (!group || !group.id) return res.status(400).json({ error: 'No team group selected yet' });
-    await sendWhatsApp(group.id, '✅ Ajanta Task Manager: new-order alerts will be posted in this group.');
+    await sendWhatsApp(group.id, '✅ AB INFOTECH Task Manager: new-order alerts will be posted in this group.');
     res.json({ success: true });
   } catch (err) { sendWhatsAppError(res, err); }
 });
@@ -4733,8 +4733,8 @@ app.put('/api/o2d-fms/order/:orderNo/step/:stepNum', requireAuth, async (req, re
             `Your bill has also been generated successfully.\n\nOrder No.: ${orderNo}\nBill No.: ${req.body.billNo || '—'}\n\n` +
             `View / Download Bill: 📄 attached\n\n` +
             `Your order will be dispatched shortly. We will share the dispatch and delivery details once the order is shipped.\n\n` +
-            `⭐ We value your feedback!\nPlease take a moment to rate our service and share your experience on Google.\n\n` +
-            `👉 Rate Us on Google : ${SFMS_GOOGLE_REVIEW_URL}\n\nThank you for choosing *Ajanta Appliances*`;
+            (SFMS_GOOGLE_REVIEW_URL ? `⭐ We value your feedback!\nPlease take a moment to rate our service and share your experience on Google.\n\n` +
+            `👉 Rate Us on Google : ${SFMS_GOOGLE_REVIEW_URL}\n\n` : '') + `Thank you for choosing *AB INFOTECH*`;
           // Invoice goes as a PDF document attachment only — no link in the
           // text (client, 2026-10-03). The Make Bill upload converts a photo
           // to PDF in the browser; an older non-PDF upload still goes as an image.

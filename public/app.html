@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="mobile-web-app-capable" content="yes"/>
-<meta name="apple-mobile-web-app-title" content="Ajanta ERP"/>
-<title>Ajanta Appliances Task Manager</title>
+<meta name="apple-mobile-web-app-title" content="AB INFOTECH"/>
+<title>AB INFOTECH Task Manager</title>
 <link rel="icon" type="image/png" href="/logo-mark-sm.png"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" id="chartJsTag" defer></script>
@@ -1044,7 +1044,7 @@ kbd,.tb-kbd{font-family:inherit;font-size:11px;font-weight:600;color:var(--n-500
 
 /* ══════════════════════════════════════════════════════
    CLEAN UI (client 2026-10-24: "taskmanager.e-marketing.io jaise clean,
-   clear") — same layout, Ajanta navy + red: soft page glow, lighter cards,
+   clear") — same layout, navy + red: soft page glow, lighter cards,
    gradient buttons, quiet section labels, pill tabs, compact page headers.
    Only overrides; remove this block to get the previous look back.
 ══════════════════════════════════════════════════════ */
@@ -1230,7 +1230,7 @@ body.sb-pinned .sb-pin{color:#ff8a85;}
 }
 
 </style>
-<link rel="stylesheet" href="/ajanta-ds.css" id="ds-css">
+<link rel="stylesheet" href="/ds.css" id="ds-css">
 </head>
 <body>
 
@@ -1240,10 +1240,10 @@ body.sb-pinned .sb-pin{color:#ff8a85;}
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-logo" style="position:relative">
     <div class="logo-icon-only" style="background:#fff;border-radius:9px;padding:4px;width:40px;height:40px;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:opacity .22s;box-shadow:var(--shadow-sm)">
-      <img src="/logo-mark-sm.png" alt="Ajanta Appliances" style="width:100%;height:100%;object-fit:contain"/>
+      <img src="/logo-mark-sm.png" alt="AB INFOTECH" style="width:100%;height:100%;object-fit:contain"/>
     </div>
     <div class="logo-full-lockup" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);background:#fff;border-radius:9px;padding:5px 10px;opacity:0;transition:opacity .22s;box-shadow:var(--shadow-sm)">
-      <img src="/logo-horizontal-sm.png" alt="Ajanta Appliances" style="height:26px;width:auto;display:block"/>
+      <img src="/logo-horizontal-sm.png" alt="AB INFOTECH" style="height:26px;width:auto;display:block"/>
     </div>
     <button class="sb-pin" id="sbPinBtn" type="button" onclick="toggleSidebarPin()" title="Sidebar khula rakho (pin)" aria-label="Pin sidebar">
       <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
@@ -2943,7 +2943,7 @@ async function init() {
       navigate(savedPage, savedNavEl);
     } else {
       loadDashboard();
-      document.title = 'Dashboard · Ajanta ERP';
+      document.title = 'Dashboard · AB INFOTECH';
       try { history.replaceState({ page: 'dashboard' }, '', '#/dashboard'); } catch (e) {}
       _navHistoryStarted = true;
     }
@@ -3243,7 +3243,7 @@ function navigate(page, el) {
   if (page==='o2d-fms') loadO2dFmsList();
   localStorage.setItem('lastPage', page);
   // Own URL + tab title per page; Back / Forward walk the pages (doer audit 2026-10-27).
-  document.title = `${pageTitles[page] || page} · Ajanta ERP`;
+  document.title = `${pageTitles[page] || page} · AB INFOTECH`;
   if (!_navFromHistory && location.hash !== '#/' + page) {
     try { history[_navHistoryStarted ? 'pushState' : 'replaceState']({ page }, '', '#/' + page); } catch (e) {}
   }
@@ -8196,7 +8196,7 @@ async function buildDealerStatementPdf() {
   const pw = doc.internal.pageSize.getWidth();
   const bal = b => `${pdfAmt(Math.abs(b))} ${b < 0 ? 'Cr' : 'Dr'}`;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
-  doc.text('Ajanta Appliances', pw / 2, 15, { align: 'center' });
+  doc.text('AB INFOTECH', pw / 2, 15, { align: 'center' });
   doc.setFontSize(11);
   doc.text('Statement of Account', pw / 2, 21, { align: 'center' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
@@ -8286,7 +8286,7 @@ async function sendDealerLedgerWhatsapp() {
     const pdf = await buildDealerStatementPdf();
     btn.textContent = 'Sending…';
     const data = _dlCurrent.data;
-    const caption = `*Ajanta Appliances — Statement of Account*\n*${_dlCurrent.name}*\nDate: ${new Date().toLocaleDateString('en-GB')}` +
+    const caption = `*AB INFOTECH — Statement of Account*\n*${_dlCurrent.name}*\nDate: ${new Date().toLocaleDateString('en-GB')}` +
       (data.outstanding !== null && data.outstanding !== undefined ? `\nTotal Outstanding: ${inr(data.outstanding)}` : '');
     const r = await api(`/api/o2d-fms/dealers/${encodeURIComponent(_dlCurrent.name)}/statement-whatsapp`, 'POST', {
       mobile: _dlCurrent.phone, pdf, caption
@@ -8499,7 +8499,7 @@ async function submitStepDoers() {
 
 
 // ── Team WhatsApp group (admin) — picks which group the new-order alert
-// goes to, from the groups the linked Ajanta WhatsApp number is in. ──
+// goes to, from the groups the linked company WhatsApp number is in. ──
 let _teamGroupCurrent = { id: '', name: '' };
 async function openTeamGroupModal() {
   const statusEl = document.getElementById('teamGroupStatus');
@@ -8512,7 +8512,7 @@ async function openTeamGroupModal() {
   const connected = wa && wa.status && !/offline|disconnected|not/i.test(wa.status);
   statusEl.innerHTML = connected
     ? `<span style="color:var(--color-success-text);font-weight:600">● WhatsApp connected</span>`
-    : `<span style="color:var(--color-danger);font-weight:600">● WhatsApp disconnected</span> — MYAPI mein QR scan karke Ajanta number dobara connect karo, tabhi messages jayenge.`;
+    : `<span style="color:var(--color-danger);font-weight:600">● WhatsApp disconnected</span> — MYAPI mein QR scan karke company number dobara connect karo, tabhi messages jayenge.`;
   const list = Array.isArray(groups) ? groups : [];
   const opts = list.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`);
   if (_teamGroupCurrent.id && !list.some(g => g.id === _teamGroupCurrent.id)) {
@@ -10280,7 +10280,7 @@ async function fmsFlowPdf(key) {
     };
     const bullets = (arr, mark, indent = 4, color) => (arr || []).forEach(t => text(`${mark} ${t}`, { indent, color, gap: 0.6 }));
     const rule = () => { need(4); doc.setDrawColor(210, 214, 222); doc.line(M, y, W - M, y); y += 4; };
-    text('Ajanta Appliances - FMS Workflow', { size: 9, color: [110, 110, 110], gap: 5 });
+    text('AB INFOTECH - FMS Workflow', { size: 9, color: [110, 110, 110], gap: 5 });
     text(f.title, { size: 17, bold: true, color: [1, 80, 170], gap: 2.5 });
     text(f.summary, { size: 10.5, color: [70, 70, 70], gap: 3 });
     rule();
@@ -11222,8 +11222,8 @@ html.fest-day .topbar-title{color:var(--fest-c2)}
   render();
 })();
 </script>
-<script src="/ajanta-dashboard-fx.js" defer></script>
-<script src="/ajanta-countup.js" defer></script>
-<script src="/ajanta-ui-kit.js" defer></script>
+<script src="/dashboard-fx.js" defer></script>
+<script src="/countup.js" defer></script>
+<script src="/ui-kit.js" defer></script>
 </body>
 </html>

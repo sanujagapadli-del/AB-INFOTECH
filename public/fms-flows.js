@@ -229,13 +229,13 @@ window.FMS_FLOWS = [
   },
   steps: [
     { no: 1, name: 'Follow-up with Vendor', doer: 'Follow-up person', due: 'Koi fixed time nahi', fill: 'Remark (zaroori), next date optional', cond: ['Baar-baar kar sakte hain; pehla follow-up = done'] },
-    { no: 2, name: 'Material / Credit Note Received', doer: 'Ajanta staff', due: '—', fill: 'Har line: Naya maal / Purana wapas (remark) / Credit note (CN no.) — poora ya thoda',
+    { no: 2, name: 'Material / Credit Note Received', doer: 'Office staff', due: '—', fill: 'Har line: Naya maal / Purana wapas (remark) / Credit note (CN no.) — poora ya thoda',
       cond: ['Pending = bheja − settle hua; 0 hone par challan "Closed"', 'Pending se zyada → confirm + remark', 'Server Step 1 se pehle bhi allow karta hai (order sirf screen par)'] },
-    { no: 3, name: 'Vendor Statement Received', doer: 'Ajanta staff', due: '—', only: 'Challan Closed hone ke baad', fill: 'Note + photo/PDF optional', end: true, cond: ['Undo sirf admin'] },
+    { no: 3, name: 'Vendor Statement Received', doer: 'Office staff', due: '—', only: 'Challan Closed hone ke baad', fill: 'Note + photo/PDF optional', end: true, cond: ['Undo sirf admin'] },
   ],
   rules: [
     '30 din se purana open challan laal dikhta hai',
-    'Vendor login se vendor update de sakta hai: Repair me hai / Naya maal bheja / Repair karke bheja / Credit note diya — asli receipt Ajanta hi daalta hai',
+    'Vendor login se vendor update de sakta hai: Repair me hai / Naya maal bheja / Repair karke bheja / Credit note diya — asli receipt office hi daalta hai',
     'Koi WhatsApp nahi, stock me automatic IN nahi',
     'Cancel sirf admin, reason zaroori',
   ],

@@ -1,7 +1,7 @@
 {
-  "name": "Ajanta Appliances ERP",
-  "short_name": "Ajanta ERP",
-  "description": "Ajanta Appliances — tasks, orders, service, stock and reports",
+  "name": "AB INFOTECH",
+  "short_name": "AB INFOTECH",
+  "description": "AB INFOTECH — tasks, approvals and orders",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",

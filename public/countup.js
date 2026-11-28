@@ -1,10 +1,10 @@
-/* Ajanta Task Manager — card numbers count up from 0 on every page (client 2026-10-27:
+/* AB INFOTECH Task Manager — card numbers count up from 0 on every page (client 2026-10-27:
    "jha jha cards and numbers hai vo 0 se badhte hue hi aana chahiye").
    Presentation only. Watches what pages render and, for a big stand-alone
    number on a card (₹50,18,451 · 638 · 70.7%), counts it up from 0 the first
    time it appears and from the old value when a refresh changes it.
    Tables, badges, buttons and inputs are left alone. The Dashboard KPI cards
-   are counted by ajanta-dashboard-fx.js. Nothing runs with reduced motion. */
+   are counted by dashboard-fx.js. Nothing runs with reduced motion. */
 (function () {
   'use strict';
   if (window.__ajCountUp) return;
