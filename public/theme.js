@@ -28,7 +28,9 @@
       if (!page || page.querySelector(':scope > .th-head')) return;
       const h = document.createElement('div');
       h.className = 'th-head';
-      h.innerHTML = `<h1>${esc(info.title)}</h1><p>${esc(info.sub)}</p>`;
+      // last word in the blue → teal gradient ("Leads & CRM" style)
+      const words = info.title.split(' '), last = words.pop();
+      h.innerHTML = `<h1>${words.length ? esc(words.join(' ')) + ' <span class="th-grad">' + esc(last) + '</span>' : esc(last)}</h1><p>${esc(info.sub)}</p>`;
       page.insertBefore(h, page.firstElementChild);
     });
   }
@@ -60,13 +62,7 @@
     }
   }
 
-  function sidebarSections() {
-    document.querySelectorAll('#sidebar .nav-section').forEach(sec => {
-      let n = sec.nextElementSibling, any = false;
-      while (n && !n.classList.contains('nav-section')) { if (n.classList.contains('nav-item') && isShown(n)) any = true; n = n.nextElementSibling; }
-      sec.style.display = any ? '' : 'none';
-    });
-  }
+
 
   function avatar() {
     const el = document.getElementById('thAvatar');
@@ -183,7 +179,113 @@
     })).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
+  // ── Sidebar: collapsible sections, toggle, counts, O2D sub-items ──
+  const CHEV = '<svg class="th-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+  function sbGroups() {
+    let st = {};
+    try { st = JSON.parse(localStorage.getItem('thNavClosed') || '{}'); } catch (e) {}
+    document.querySelectorAll('#sidebar .nav-section').forEach(sec => {
+      if (sec.dataset.thDone) return;
+      sec.dataset.thDone = '1';
+      const g = document.createElement('div');
+      g.className = 'th-group';
+      let n = sec.nextElementSibling;
+      while (n && !n.classList.contains('nav-section')) { const nx = n.nextElementSibling; g.appendChild(n); n = nx; }
+      sec.after(g);
+      sec.insertAdjacentHTML('beforeend', CHEV);
+      const key = sec.dataset.sec;
+      const set = closed => { sec.classList.toggle('th-closed', closed); g.classList.toggle('th-closed', closed); };
+      set(!!st[key]);
+      sec.addEventListener('click', () => {
+        const closed = !sec.classList.contains('th-closed');
+        set(closed); st[key] = closed;
+        try { localStorage.setItem('thNavClosed', JSON.stringify(st)); } catch (e) {}
+      });
+    });
+  }
+  function sidebarSections() {
+    document.querySelectorAll('#sidebar .nav-section').forEach(sec => {
+      const g = sec.nextElementSibling && sec.nextElementSibling.classList.contains('th-group') ? sec.nextElementSibling : null;
+      const any = g && [...g.querySelectorAll('.nav-item')].some(isShown);
+      sec.style.display = any ? '' : 'none';
+      if (g) g.style.display = any ? '' : 'none';
+    });
+  }
+  window.thToggleSidebar = function () {
+    const off = !document.body.classList.contains('th-sb-off');
+    document.body.classList.toggle('th-sb-off', off);
+    try { localStorage.setItem('thSbOff', off ? '1' : '0'); } catch (e) {}
+  };
+  try { if (localStorage.getItem('thSbOff') === '1') document.body.classList.add('th-sb-off'); } catch (e) {}
+
+  const O2D_TAB_ID = { fms: 'o2dViewFms', pc: 'o2dViewPC', delivery: 'o2dViewDelivery', pending: 'o2dViewPending', reports: 'o2dViewReports', bills: 'o2dViewBillsReceivable' };
+  window.thO2dView = function (view) {
+    const tab = () => document.getElementById(O2D_TAB_ID[view]);
+    if (currentPage() !== 'o2d-fms') {
+      navigate('o2d-fms', document.getElementById('nav-o2d-fms'));
+      setTimeout(() => { const t = tab(); if (t) t.click(); }, 60);
+    } else { const t = tab(); if (t) t.click(); }
+  };
+  function syncO2dSub() {
+    const sub = document.getElementById('thO2dSub');
+    if (!sub) return;
+    sub.hidden = !(currentPage() === 'o2d-fms' && isShown(document.getElementById('nav-o2d-fms')));
+    const active = document.querySelector('#page-o2d-fms .tab.active[id^="o2dView"]');
+    const view = active ? Object.keys(O2D_TAB_ID).find(k => O2D_TAB_ID[k] === active.id) : 'fms';
+    sub.querySelectorAll('.th-subitem').forEach(s => s.classList.toggle('on', s.dataset.view === view));
+  }
+  function syncBell() {
+    const b = document.getElementById('approvalBadge'), dot = document.getElementById('thBellDot');
+    if (dot) dot.hidden = !(b && b.style.display !== 'none' && Number(b.textContent) > 0);
+  }
+
+  // ── O2D: KPI strip + open-order count (read from the list already loaded) ──
+  const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
+  function o2dOrders() { try { return Array.isArray(o2dData) ? o2dData : []; } catch (e) { return []; } }
+  function overdue(o) {
+    try { const s = o.steps && o.steps[o.currentStep]; return !!(s && typeof o2dIsOverdue === 'function' && o2dIsOverdue(s.planned)); } catch (e) { return false; }
+  }
+  let o2dSig = '';
+  function paintO2dKpis() {
+    const orders = o2dOrders();
+    const open = orders.filter(o => !o.closed && !o.cancelled);
+    const sig = orders.length + ':' + open.length + ':' + open.reduce((a, o) => a + (o.currentStep || 0), 0);
+    const nav = document.getElementById('nav-o2d-fms');
+    if (nav) {
+      let c = nav.querySelector('.th-count');
+      if (!c) { c = document.createElement('span'); c.className = 'th-count'; nav.appendChild(c); }
+      c.textContent = orders.length ? String(open.length) : '';
+    }
+    const page = document.getElementById('page-o2d-fms');
+    if (!page || sig === o2dSig) return;
+    o2dSig = sig;
+    let strip = document.getElementById('thO2dKpis');
+    if (!strip) {
+      const tabs = document.getElementById('o2dViewFms');
+      const group = tabs && tabs.closest('.tab-group');
+      if (!group) return;
+      strip = document.createElement('div');
+      strip.id = 'thO2dKpis'; strip.className = 'th-kpis';
+      // after the row that holds the view tabs (never inside that flex row)
+      let host = group;
+      while (host.parentElement && host.parentElement !== page) host = host.parentElement;
+      host.after(strip);
+    }
+    const hold = open.filter(o => o.onHold).length;
+    const late = open.filter(o => !o.onHold && overdue(o)).length;
+    const done = orders.filter(o => o.closed && !o.cancelled).length;
+    const value = open.reduce((a, o) => a + (Number(String(o.amount || 0).replace(/[^\d.-]/g, '')) || 0), 0);
+    const cell = (label, val, sub, alert) => `<div class="th-kpi${alert ? ' alert' : ''}"><span class="k-label">${esc(label)}</span><span class="k-value">${esc(val)}</span>${sub ? `<span class="k-sub">${esc(sub)}</span>` : ''}</div>`;
+    strip.innerHTML = cell('Total orders', orders.length, 'In this list')
+      + cell('Pending', open.length, 'Not dispatched yet')
+      + cell('Overdue', late, 'Current step past its time', late > 0)
+      + cell('On hold', hold, 'Stock / outstanding')
+      + cell('Completed', done, 'All steps done')
+      + cell('Pending value', inr(value), 'Order value of pending');
+  }
+
   function start() {
+    sbGroups();
     setTimeout(watchEmoji, 80);
     addHeads();
     paint();
@@ -196,6 +298,12 @@
       if (me()) { avatar(); sidebarSections(); paint(); }
       if ((me() && window.Chart) || tries > 60) clearInterval(wait);
     }, 250);
+    // light, read-only refresh of the shell bits that follow app state
+    setInterval(() => {
+      if (!me()) return;
+      sidebarSections(); syncO2dSub(); syncBell();
+      if (currentPage() === 'o2d-fms' || !o2dSig) paintO2dKpis();
+    }, 800);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

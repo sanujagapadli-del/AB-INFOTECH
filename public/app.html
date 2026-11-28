@@ -1262,6 +1262,14 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0l-1.5 5.5a2 2 0 01-1.94 1.5H7.44a2 2 0 01-1.94-1.5L4 13m16 0H4"/></svg>
       <span class="nav-label-text">O2D FMS</span>
     </div>
+    <div class="th-sub" id="thO2dSub" hidden>
+      <div class="th-subitem" data-view="fms" onclick="thO2dView('fms')">FMS View</div>
+      <div class="th-subitem" data-view="pc" onclick="thO2dView('pc')">PC View</div>
+      <div class="th-subitem" data-view="delivery" onclick="thO2dView('delivery')">Delivery Tracking</div>
+      <div class="th-subitem" data-view="pending" onclick="thO2dView('pending')">Pending / Stock</div>
+      <div class="th-subitem" data-view="reports" onclick="thO2dView('reports')">Reports</div>
+      <div class="th-subitem" data-view="bills" onclick="thO2dView('bills')">Bills Receivable</div>
+    </div>
     <div class="nav-item" id="nav-o2d-new-order" style="display:none" onclick="openNewO2dOrderModal()">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
       <span class="nav-label-text">New Order</span>
@@ -1344,14 +1352,16 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
     <button class="mobile-menu-btn" id="mobileMenuBtn" onclick="toggleMobileSidebar()" aria-label="Menu">
       <span></span><span></span><span></span>
     </button>
+    <button type="button" class="th-sbtoggle" onclick="thToggleSidebar()" title="Sidebar" aria-label="Toggle sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
     <div class="th-crumb" id="thCrumb"><span>Home</span></div>
     <div class="topbar-title" id="topbarTitle">Dashboard</div>
     <button type="button" class="tb-search" id="tbSearch" onclick="openCmdk()" aria-label="Search — page, kaam ya dealer (Ctrl+K)">
-      <span class="tb-search-ico"></span><span class="tb-search-text">Search — page, kaam, dealer…</span><kbd class="tb-kbd">Ctrl K</kbd>
+      <span class="tb-search-ico"></span><span class="tb-search-text">Search this page</span><kbd class="tb-kbd">Ctrl K</kbd>
     </button>
 
 
-    <span class="th-live" title="Data live hai"><i></i>Live</span>
+    <span class="th-live" title="Data live hai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>Live</span>
+    <button type="button" class="th-icon-btn" onclick="navigate('approvals',document.getElementById('nav-approvals'))" title="Approvals" aria-label="Approvals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="th-bell-dot" id="thBellDot" hidden></span></button>
     <button type="button" class="btn btn-primary th-new" id="thNewBtn" onclick="thNewAction()" style="display:none"></button>
     <div class="th-avatar" id="thAvatar" onclick="navigate('profile',null)" title="Profile">?</div>
     <div class="topbar-right" id="topbarActions"></div>
