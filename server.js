@@ -265,6 +265,17 @@ const _dbReady = db.init()
   .then(async () => {
     if (!_usingMysql) return;
     console.log('  ✅ MySQL DB ready');
+    // Fresh database: create the tables from schema.sql (every statement is
+    // CREATE TABLE IF NOT EXISTS, so it never touches existing data).
+    try {
+      const [[t]] = await db.query("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'users'");
+      if (!Number(t.n)) {
+        const sql = require('fs').readFileSync(path.join(__dirname, 'schema.sql'), 'utf8')
+          .split('\n').filter(l => !/^\s*--/.test(l)).join('\n');
+        for (const stmt of sql.split(';').map(x => x.trim()).filter(Boolean)) await db.query(stmt);
+        console.log('  🧱 Database tables created from schema.sql');
+      }
+    } catch (e) { console.error('  ❌ Creating tables from schema.sql failed:', e.message); }
     // First admin: a fresh database has no users. With ADMIN_EMAIL + ADMIN_PASSWORD
     // set, create that admin once (only while no admin exists; never overwrites).
     try {
@@ -1980,15 +1991,7 @@ app.get('/api/approvals/count', requireAuth, async (req, res) => {
     const [rows] = isAdminOrPC
       ? await db.query(`SELECT COUNT(*) AS count FROM task_approvals WHERE status='pending'`)
       : await db.query(`SELECT COUNT(*) AS count FROM task_approvals WHERE requested_to=? AND status='pending'`, [req.session.userId]);
-    // Service FMS cash-for-short-pieces requests show up on the same page.
-    let sfmsCash = 0;
-    try {
-      const [c] = isAdminOrPC
-        ? await db.query(`SELECT COUNT(*) AS count FROM sfms_cash_approvals WHERE status='pending'`)
-        : await db.query(`SELECT COUNT(*) AS count FROM sfms_cash_approvals WHERE requested_to=? AND status='pending'`, [req.session.userId]);
-      sfmsCash = Number(c[0].count) || 0;
-    } catch (e) { if (e.code !== 'ER_NO_SUCH_TABLE') throw e; }
-    res.json({ count: Number(rows[0].count) + sfmsCash, sfmsCash });
+    res.json({ count: Number(rows[0].count) });
   } catch (err) { sendServerError(res, err); }
 });
 

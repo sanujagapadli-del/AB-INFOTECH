@@ -3,7 +3,7 @@
   "regions": ["bom1"],
   "functions": {
     "api/index.js": {
-      "includeFiles": "public/**",
+      "includeFiles": "{public/**,schema.sql}",
       "maxDuration": 60
     }
   },
