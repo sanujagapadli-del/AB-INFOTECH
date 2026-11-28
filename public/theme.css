@@ -117,7 +117,7 @@ body {
 }
 .nav-section .th-chev { width: 12px; height: 12px; transition: transform .15s; opacity: .8; }
 .nav-section.th-closed .th-chev { transform: rotate(-90deg); }
-.th-group.th-closed { display: none; }
+
 .sidebar .nav-item {
   height: 36px; padding: 0 10px !important; margin: 1px 0; border-radius: 8px !important; gap: 10px;
   color: var(--sb-text) !important; font: 500 var(--t-sb-item) var(--t-font) !important; transform: none !important;
@@ -328,3 +328,150 @@ tbody tr:hover td { background: #F8FAFF; }
 body #page-dashboard .overview-cards { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: 1fr; }
 @media (max-width: 640px) { body #page-dashboard .overview-cards { grid-auto-flow: row; grid-template-columns: 1fr 1fr !important; } }
 @media (max-width: 768px) { #topbarTitle { white-space: nowrap; font: 600 15px var(--t-font) !important; color: var(--c-navy) !important; } .tb-search { min-width: 0; } }
+
+/* Top bar removed on desktop (2026-11-28): page starts right under the window edge.
+   Kept in the DOM (the app writes #topbarTitle); phones keep it for the ☰ menu. */
+@media (min-width: 769px) { .topbar { display: none !important; } }
+
+/* ═════════════════════════════════════════════════════════════
+   MOTION — every animation of the theme lives in this block (+ the
+   "// MOTION" block in theme.js). Delete both to switch motion off.
+   Only transform / opacity are animated. Reduced-motion users get none.
+   ═════════════════════════════════════════════════════════════ */
+:root {
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  --dur-fast: 150ms;
+  --dur: 220ms;
+  --dur-slow: 400ms;
+  --stagger: 60ms;
+}
+/* collapsible sidebar groups: grid-rows 1fr ⇄ 0fr (also works without motion) */
+.th-group { display: grid !important; grid-template-rows: 1fr; }
+.th-group.th-closed { display: grid !important; grid-template-rows: 0fr; }
+.th-group > .th-group-in { overflow: hidden; min-height: 0; }
+.nav-section.th-closed .th-chev { transform: rotate(180deg); }
+.sidebar .nav-item { position: relative; }
+.sidebar .nav-item.active::after {
+  content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--sb-active-icon);
+}
+/* modals stay in the layout so closing can fade too (open / close = class .open) */
+.modal-overlay { display: flex !important; visibility: hidden; opacity: 0; pointer-events: none; background: rgba(15, 23, 42, .4) !important; backdrop-filter: blur(4px); }
+.modal-overlay.open { visibility: visible; opacity: 1; pointer-events: auto; }
+/* tab underline indicator (theme.js adds one .th-ink per tab row) */
+.tab-group.th-has-ink { position: relative; }
+.tab-group.th-has-ink > .tab.active { border-bottom-color: transparent !important; }
+.th-ink { position: absolute; left: 0; bottom: -1px; height: 2px; width: 1px; background: var(--c-primary); border-radius: 2px; transform-origin: 0 0; pointer-events: none; }
+/* top progress bar while data loads */
+.th-progress { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 20000; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, var(--c-primary), #14A6B8); transform: scaleX(0); transform-origin: 0 50%; }
+/* busy buttons (Save / Submit / Sync …) */
+.btn.th-busy { pointer-events: none; opacity: .85; }
+.btn.th-busy::before {
+  content: ""; width: 14px; height: 14px; flex: none; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; opacity: .9;
+}
+/* sticky table header shadow after scrolling */
+.th-scrolled thead th { box-shadow: 0 2px 6px -2px rgba(16, 24, 40, .16); }
+/* shimmer skeletons instead of a plain "Loading…" */
+.ui-skel, .empty.ui-skel {
+  color: transparent !important; position: relative; min-height: 132px; border-radius: 10px; overflow: hidden; background: #fff;
+}
+.ui-skel::after {
+  content: ""; position: absolute; inset: 16px;
+  background-image: repeating-linear-gradient(180deg, #EDF1F8 0 14px, transparent 14px 30px);
+  -webkit-mask-image: linear-gradient(90deg, #000 0 72%, rgba(0, 0, 0, .55) 100%); mask-image: linear-gradient(90deg, #000 0 72%, rgba(0, 0, 0, .55) 100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes th-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes th-in-x { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+  @keyframes th-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes th-bar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes th-spin { to { transform: rotate(360deg); } }
+  @keyframes th-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  @keyframes th-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+  @keyframes th-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+  @keyframes th-flash { from { background-color: rgba(37, 84, 232, .12); } to { background-color: transparent; } }
+  @keyframes th-drop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+  /* 1 · page load / route change: content fades in + slides up 8px; staggered cells, cards, rows */
+  .page.active { animation: th-in 300ms var(--ease) both !important; }
+  .th-stg { animation: th-in var(--dur) var(--ease) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+  .page.active tbody tr { animation: th-in var(--dur) var(--ease) both; }
+  .page.active tbody tr:nth-child(2) { animation-delay: 60ms; }  .page.active tbody tr:nth-child(3) { animation-delay: 120ms; }
+  .page.active tbody tr:nth-child(4) { animation-delay: 180ms; } .page.active tbody tr:nth-child(5) { animation-delay: 240ms; }
+  .page.active tbody tr:nth-child(6) { animation-delay: 300ms; } .page.active tbody tr:nth-child(7) { animation-delay: 360ms; }
+  .page.active tbody tr:nth-child(8) { animation-delay: 420ms; } .page.active tbody tr:nth-child(n+9) { animation: none; }
+  body.th-intro .sidebar .nav-item, body.th-intro .sidebar .nav-section {
+    animation: th-in-x var(--dur) var(--ease) both; animation-delay: calc(var(--si, 0) * 30ms);
+  }
+
+  /* 2 · tab underline slides to the new tab */
+  .th-ink { transition: transform var(--dur) var(--ease), width var(--dur) var(--ease); }
+
+  /* 3 · sidebar */
+  .sidebar .nav-item { transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+  .sidebar .nav-item svg { transition: transform var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+  .sidebar .nav-item:hover svg { transform: translateX(2px); }
+  .sidebar .nav-item.active::after { animation: th-bar 200ms var(--ease) both; }
+  .th-group { transition: grid-template-rows 250ms var(--ease); }
+  .nav-section .th-chev { transition: transform 250ms var(--ease); }
+  .th-subitem { transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+
+  /* 4 · buttons */
+  .btn { transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), filter var(--dur-fast) var(--ease); }
+  .btn:hover:not(:disabled) { transform: translateY(-1px) !important; box-shadow: 0 4px 10px -4px rgba(16, 24, 40, .22) !important; }
+  .btn:active:not(:disabled) { transform: translateY(0) scale(.98) !important; box-shadow: none !important; }
+  .btn-primary:active:not(:disabled) { filter: brightness(1.08); }
+  .btn.th-busy::before { animation: th-spin .7s linear infinite; }
+
+  /* 5 · cards & tables */
+  :is(.o2d-stat-card, .stat-card, .o2d-report-card, .th-card, .chart-card, .th-kpi)[onclick] {
+    transition: transform 200ms var(--ease), box-shadow 200ms var(--ease); cursor: pointer;
+  }
+  :is(.o2d-stat-card, .stat-card, .o2d-report-card, .th-card, .chart-card, .th-kpi)[onclick]:hover {
+    transform: translateY(-2px); box-shadow: 0 8px 20px -8px rgba(16, 24, 40, .18) !important;
+  }
+  tbody td { transition: background-color 120ms var(--ease); }
+  thead th { transition: box-shadow var(--dur) var(--ease); }
+  tr.th-flash > td { animation: th-flash 1.2s var(--ease) both; }
+
+  /* 6 · charts: donut draws in (theme.js), legend items fade in one by one */
+  #page-dashboard .chart-card span[style*="gap:4px"] { animation: th-fade var(--dur) var(--ease) both; }
+  #page-dashboard .chart-card span[style*="gap:4px"]:nth-child(1) { animation-delay: 500ms; }
+  #page-dashboard .chart-card span[style*="gap:4px"]:nth-child(2) { animation-delay: 560ms; }
+  #page-dashboard .chart-card span[style*="gap:4px"]:nth-child(3) { animation-delay: 620ms; }
+
+  /* 7 · modals, dropdowns, toasts, field errors */
+  .modal-overlay { transition: opacity 150ms var(--ease), visibility 0s linear 150ms; animation: none !important; }
+  .modal-overlay.open { transition: opacity 200ms var(--ease), visibility 0s; }
+  .modal-overlay > .modal { transform: scale(.96); opacity: 0; transition: transform 150ms var(--ease), opacity 150ms var(--ease); animation: none !important; }
+  .modal-overlay.open > .modal { transform: none; opacity: 1; transition: transform 200ms var(--ease), opacity 200ms var(--ease); }
+  .kit-pop, .cmdk, .th-drop { animation: th-drop var(--dur-fast) var(--ease) both; }
+  .kit-invalid { animation: th-shake 300ms var(--ease) 1; }
+  .ui-toast .ui-t-icon svg { animation: th-in 300ms var(--ease) both; }
+
+  /* 8 · inputs */
+  .page input, .page select, .page textarea, .modal input, .modal select, .modal textarea {
+    transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  }
+
+  /* 9 · loading */
+  .ui-skel::before {
+    content: ""; position: absolute; inset: 0; z-index: 1;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, .75) 50%, transparent 100%);
+    animation: th-shimmer 1.4s ease-in-out infinite;
+  }
+  .th-progress { transition: transform 400ms var(--ease), opacity 200ms var(--ease); }
+  .empty:not(.ui-skel) { animation: th-in var(--dur-slow) var(--ease) both; }
+
+  /* 10 · overdue gets a soft pulsing dot */
+  .th-kpi.alert .k-label::after {
+    content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%;
+    background: var(--c-alert); vertical-align: 1px; animation: th-pulse 2s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .th-kpi.alert .k-label::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--c-alert); }
+}
+/* ═══ end MOTION ═══ */

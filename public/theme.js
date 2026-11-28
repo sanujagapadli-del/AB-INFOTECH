@@ -7,12 +7,12 @@
   window.__abTheme = true;
 
   const PAGES = {
-    'dashboard': { sec: '', title: 'Dashboard', sub: 'Aaj ke pending kaam — delegation, checklist aur O2D, ek jagah.' },
-    'alltasks': { sec: 'Work', title: 'All Tasks', sub: 'Delegation aur checklist — filter, revise aur done.' },
-    'approvals': { sec: 'Work', title: 'Approvals', sub: 'Revision aur transfer requests jo aapke decision ka wait kar rahe hain.' },
-    'o2d-fms': { sec: 'O2D System', title: 'O2D FMS', sub: 'Order se dispatch tak har order — steps, delivery aur bills.' },
-    'users': { sec: 'Admin', title: 'Users & Access', sub: 'Team ke logins, roles aur page access.' },
-    'profile': { sec: 'Account', title: 'Profile', sub: 'Aapki details, photo aur password.' }
+    'dashboard': { sec: '', title: 'Dashboard', sub: 'Today's pending work — delegations, checklists and O2D in one place.' },
+    'alltasks': { sec: 'Work', title: 'All Tasks', sub: 'Delegations and checklists — filter, revise and mark done.' },
+    'approvals': { sec: 'Work', title: 'Approvals', sub: 'Revision and transfer requests waiting for your decision.' },
+    'o2d-fms': { sec: 'O2D System', title: 'O2D FMS', sub: 'Every order from booking to dispatch — steps, delivery and bills.' },
+    'users': { sec: 'Admin', title: 'Users & Access', sub: 'Team logins, roles and page access.' },
+    'profile': { sec: 'Account', title: 'Profile', sub: 'Your details, photo and password.' }
   };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const me = () => (typeof ME !== 'undefined' && ME && ME.id ? ME : null);
@@ -81,6 +81,10 @@
         if (!chart.canvas || chart.canvas.id !== 'dashChart') return;
         chart.config.type = 'doughnut';
         chart.config.options.cutout = '66%';
+        // MOTION: ring draws in clockwise (800 ms), the centre total counts up with it
+        if (MOTION_OK) chart.config.options.animation = Object.assign({}, chart.config.options.animation, { animateRotate: true, animateScale: false, duration: 800, easing: 'easeOutCubic' });
+        chart.$thBorn = Date.now();
+        if (MOTION_OK) setTimeout(() => { try { chart.draw(); } catch (e) {} }, 860);
       },
       afterDraw(chart) {
         if (!chart.canvas || chart.canvas.id !== 'dashChart') return;
@@ -90,8 +94,10 @@
         const x = (left + right) / 2, y = (top + bottom) / 2;
         ctx.save();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#0F172A'; ctx.font = "700 24px Inter, sans-serif"; ctx.fillText(String(total), x, y - 6);
-        ctx.fillStyle = '#64748B'; ctx.font = "600 10px Inter, sans-serif"; ctx.fillText('TOTAL', x, y + 14);
+        const k = MOTION_OK ? Math.min(1, (Date.now() - (chart.$thBorn || 0)) / 800) : 1;
+        const shown = Math.round(total * (1 - Math.pow(1 - k, 3)));
+        ctx.fillStyle = '#0F2A5C'; ctx.font = "700 18px Inter, sans-serif"; ctx.fillText(String(shown), x, y - 5);
+        ctx.fillStyle = '#6B7794'; ctx.font = "600 10px Inter, sans-serif"; ctx.fillText('TOTAL', x, y + 12);
         ctx.restore();
       }
     });
@@ -189,8 +195,11 @@
       sec.dataset.thDone = '1';
       const g = document.createElement('div');
       g.className = 'th-group';
+      const inner = document.createElement('div');
+      inner.className = 'th-group-in';
+      g.appendChild(inner);
       let n = sec.nextElementSibling;
-      while (n && !n.classList.contains('nav-section')) { const nx = n.nextElementSibling; g.appendChild(n); n = nx; }
+      while (n && !n.classList.contains('nav-section')) { const nx = n.nextElementSibling; inner.appendChild(n); n = nx; }
       sec.after(g);
       sec.insertAdjacentHTML('beforeend', CHEV);
       const key = sec.dataset.sec;
@@ -216,7 +225,8 @@
     document.body.classList.toggle('th-sb-off', off);
     try { localStorage.setItem('thSbOff', off ? '1' : '0'); } catch (e) {}
   };
-  try { if (localStorage.getItem('thSbOff') === '1') document.body.classList.add('th-sb-off'); } catch (e) {}
+  // The top bar (and its sidebar toggle) is gone on desktop — never start with the sidebar hidden.
+  try { localStorage.removeItem('thSbOff'); } catch (e) {}
 
   const O2D_TAB_ID = { fms: 'o2dViewFms', pc: 'o2dViewPC', delivery: 'o2dViewDelivery', pending: 'o2dViewPending', reports: 'o2dViewReports', bills: 'o2dViewBillsReceivable' };
   window.thO2dView = function (view) {
@@ -284,8 +294,131 @@
       + cell('Pending value', inr(value), 'Order value of pending');
   }
 
+  // ══════════════════════════════════════════════════════════
+  // MOTION — all animation helpers of the theme (CSS: the MOTION block in
+  // theme.css). Presentation only; never calls or changes app logic.
+  // ══════════════════════════════════════════════════════════
+  const MOTION_OK = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const BUSY_RE = /\b(save|submit|sync|update|create|upload|send|approve|reject|confirm)\b/i;
+  let inflight = 0;
+  const writesInFlight = () => { try { return Number(_apiWritesInFlight) || 0; } catch (e) { return 0; } };
+
+  function inkAll(noAnim) {
+    document.querySelectorAll('.page.active .tab-group, .modal-overlay.open .tab-group').forEach(g => {
+      const act = g.querySelector(':scope > .tab.active');
+      if (!act || !g.offsetParent) return;
+      let ink = g.querySelector(':scope > .th-ink');
+      const fresh = !ink;
+      if (fresh) { ink = document.createElement('span'); ink.className = 'th-ink'; g.appendChild(ink); g.classList.add('th-has-ink'); }
+      const x = act.offsetLeft, w = act.offsetWidth;
+      if (ink.__x === x && ink.__w === w) return;
+      ink.__x = x; ink.__w = w;
+      if (fresh || noAnim === true || !MOTION_OK) { ink.style.transition = 'none'; requestAnimationFrame(() => requestAnimationFrame(() => { ink.style.transition = ''; })); }
+      ink.style.width = w + 'px';
+      ink.style.transform = `translateX(${x}px)`;
+    });
+  }
+
+  const rowKeys = new Map();
+  function tableKey(tb) {
+    const host = tb.closest('[id]');
+    const tables = host ? [...host.querySelectorAll('tbody')] : [];
+    return (host ? host.id : '') + ':' + tables.indexOf(tb);
+  }
+  function flashNewRows(tb) {
+    if (!MOTION_OK || !tb.isConnected) return;
+    const key = tableKey(tb);
+    const rows = [...tb.rows];
+    const ids = rows.map(r => (r.cells[0] ? r.cells[0].textContent : r.textContent).trim().slice(0, 80));
+    const prev = rowKeys.get(key);
+    rowKeys.set(key, new Set(ids));
+    if (!prev || !prev.size) return;
+    const fresh = rows.filter((r, i) => ids[i] && !prev.has(ids[i]));
+    if (fresh.length && fresh.length <= 3) fresh.forEach(r => { r.classList.remove('th-flash'); void r.offsetWidth; r.classList.add('th-flash'); setTimeout(() => r.classList.remove('th-flash'), 1300); });
+  }
+
+  function motionStart() {
+    // 1 · sidebar items slide in once, 30 ms apart
+    if (MOTION_OK) {
+      document.querySelectorAll('#sidebar .nav-section, #sidebar .nav-item').forEach((el, i) => el.style.setProperty('--si', i));
+      document.body.classList.add('th-intro');
+      setTimeout(() => document.body.classList.remove('th-intro'), 900);
+    }
+    // 1 · KPI cells / cards appear staggered (60 ms, first 8) each time a page opens
+    const t = document.getElementById('topbarTitle');
+    const stagger = () => {
+      if (!MOTION_OK) return;
+      const page = document.querySelector('.page.active');
+      if (!page) return;
+      const els = [...page.querySelectorAll('.th-kpi, #page-dashboard .ov-card, .task-table-card, .chart-card, .users-grid, .pf-card, .o2d-report-card, .th-card')].slice(0, 8);
+      els.forEach((el, i) => { el.classList.remove('th-stg'); void el.offsetWidth; el.style.setProperty('--i', i); el.classList.add('th-stg'); });
+      setTimeout(() => els.forEach(el => el.classList.remove('th-stg')), 1000);
+    };
+    if (t) new MutationObserver(() => { stagger(); setTimeout(inkAll, 30); }).observe(t, { childList: true, characterData: true, subtree: true });
+    setTimeout(stagger, 50);
+
+    // 2 · one sliding underline per tab row
+    document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.tab')) setTimeout(inkAll, 0); }, true);
+    window.addEventListener('resize', () => inkAll(true));
+    setInterval(inkAll, 800);
+
+    // 4 · busy state on Save / Submit / Sync … buttons until their requests finish
+    document.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('.btn');
+      if (!b || b.classList.contains('tab') || !BUSY_RE.test(b.textContent || '')) return;
+      setTimeout(() => {
+        if (!b.isConnected || b.disabled || b.classList.contains('loading') || b.classList.contains('th-busy')) return;
+        const t0 = Date.now();
+        b.classList.add('th-busy'); b.disabled = true;
+        const tick = setInterval(() => {
+          const idle = inflight === 0 && writesInFlight() === 0;
+          if (!b.isConnected || (idle && Date.now() - t0 > 250) || Date.now() - t0 > 15000) {
+            clearInterval(tick); b.classList.remove('th-busy'); b.disabled = false;
+          }
+        }, 100);
+      }, 0);
+    });
+
+    // 5 · sticky table header shadow once the table is scrolled
+    document.addEventListener('scroll', e => {
+      const el = e.target;
+      if (el && el.nodeType === 1 && el.querySelector && el.querySelector('thead')) el.classList.toggle('th-scrolled', el.scrollTop > 0);
+    }, true);
+
+    // 5 · a row that is new in a re-drawn table flashes light blue (≤ 3 new rows only)
+    new MutationObserver(ms => {
+      const seen = new Set();
+      ms.forEach(m => m.addedNodes.forEach(n => {
+        if (n.nodeType !== 1) return;
+        if (n.tagName === 'TBODY') seen.add(n);
+        else if (n.tagName === 'TR' && n.parentElement && n.parentElement.tagName === 'TBODY') seen.add(n.parentElement);
+        else if (n.querySelectorAll) n.querySelectorAll('tbody').forEach(tb => seen.add(tb));
+      }));
+      seen.forEach(flashNewRows);
+    }).observe(document.body, { childList: true, subtree: true });
+
+    // 9 · thin progress bar at the top while any request is running
+    const bar = document.createElement('div');
+    bar.className = 'th-progress';
+    document.body.appendChild(bar);
+    let barTimer = null;
+    const showBar = () => { clearTimeout(barTimer); bar.style.opacity = '1'; bar.style.transform = 'scaleX(.35)'; barTimer = setTimeout(() => { if (inflight) bar.style.transform = 'scaleX(.75)'; }, 400); };
+    const hideBar = () => { clearTimeout(barTimer); bar.style.transform = 'scaleX(1)'; barTimer = setTimeout(() => { bar.style.opacity = '0'; setTimeout(() => { if (!inflight) bar.style.transform = 'scaleX(0)'; }, 220); }, 180); };
+    const of = window.fetch;
+    if (of && !of.__th) {
+      const wrapped = function () {
+        inflight++; showBar();
+        return of.apply(this, arguments).finally(() => { inflight = Math.max(0, inflight - 1); if (!inflight) hideBar(); });
+      };
+      wrapped.__th = true;
+      window.fetch = wrapped;
+    }
+  }
+  // ══ end MOTION ══
+
   function start() {
     sbGroups();
+    motionStart();
     setTimeout(watchEmoji, 80);
     addHeads();
     paint();
