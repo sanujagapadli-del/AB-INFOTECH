@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 180">
+  <defs>
+    <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="180">
+      <stop offset="0" stop-color="#1E5FDB"/>
+      <stop offset="0.5" stop-color="#1A9BE0"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="66">
+      <stop offset="0" stop-color="#1A2BC4"/>
+      <stop offset="1" stop-color="#2F86E3"/>
+    </linearGradient>
+  </defs>
+  <!-- body -->
+  <path fill="url(#b)" d="M14 60 C14 46 30 40 50 40 C70 40 86 46 86 60 L86 120 C86 138 70 146 61 157 C56 163 52 171 50 179 C48 171 44 163 39 157 C30 146 14 138 14 120 Z"/>
+  <!-- turban -->
+  <path fill="url(#t)" d="M3 46 C1 30 14 18 30 16 C40 10 54 6 66 8 C82 10 96 18 97 34 C98 46 95 56 90 64 C86 58 80 54 72 52 C64 50 57 52 50 56 C43 52 36 50 28 52 C20 54 13 58 9 64 C5 59 3 53 3 46 Z"/>
+  <!-- turban folds -->
+  <path d="M8 40 C18 30 34 30 46 40" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  <path d="M74 18 C86 26 91 38 89 50" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  <!-- plume -->
+  <path fill="#fff" d="M43 33 C33 26 26 14 28 2 C38 6 46 18 47 30 Z"/>
+  <path fill="url(#t)" d="M43 28 C37 22 33 14 33 8 C39 12 43 20 43.5 27 Z"/>
+  <!-- jewel -->
+  <circle cx="49" cy="35" r="6.5" fill="url(#t)" stroke="#fff" stroke-width="3"/>
+  <!-- face -->
+  <path fill="#fff" d="M28 62 C34 56 42 54 50 58 C58 54 66 56 72 62 C75 68 75 76 72 82 C68 92 60 98 50 98 C40 98 32 92 28 82 C25 76 25 68 28 62 Z"/>
+  <circle cx="40" cy="74" r="3.6" fill="#33415c"/><circle cx="41.2" cy="72.8" r="1.1" fill="#fff"/>
+  <circle cx="60" cy="74" r="3.6" fill="#33415c"/><circle cx="61.2" cy="72.8" r="1.1" fill="#fff"/>
+  <path d="M42 84 C46 89 54 89 58 84" stroke="#33415c" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+  <!-- collar: two crescents crossing -->
+  <path fill="#fff" d="M18 104 C30 100 44 104 58 114 C46 117 30 116 20 111 C18 109 17 106 18 104 Z"/>
+  <path fill="#fff" d="M82 104 C70 100 56 104 42 114 C54 117 70 116 80 111 C82 109 83 106 82 104 Z"/>
+</svg>

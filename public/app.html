@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
 <link rel="manifest" href="/manifest.json"/>
-<meta name="theme-color" content="#010371"/>
+<meta name="theme-color" content="#1A3FC7"/>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="mobile-web-app-capable" content="yes"/>
@@ -18,19 +18,19 @@
 <style>
 :root{
   /* Brand colors */
-  --color-primary:#010371;
-  --color-primary-dark:#01024F;
-  --color-primary-light:rgba(1,3,113,.10);
-  --color-primary-ring:rgba(1,3,113,.22);
+  --color-primary:#1A3FC7;
+  --color-primary-dark:#122C94;
+  --color-primary-light:rgba(26,63,199,.10);
+  --color-primary-ring:rgba(26,63,199,.22);
   --color-primary-text:#ffffff;
-  --color-primary-strong:#010371;
-  --shadow-glow:0 10px 32px rgba(1,3,113,.30);
+  --color-primary-strong:#1A3FC7;
+  --shadow-glow:0 10px 32px rgba(26,63,199,.30);
   --app-bg:#f2f5f9;
 
-  --color-accent:#D80700;
-  --color-accent-dark:#9C0500;
-  --color-accent-light:rgba(216,7,0,.10);
-  --color-accent-ring:rgba(216,7,0,.22);
+  --color-accent:#0EA5E9;
+  --color-accent-dark:#0369A1;
+  --color-accent-light:rgba(14,165,233,.10);
+  --color-accent-ring:rgba(14,165,233,.22);
   --color-accent-text:#ffffff;
   --sidebar-accent-bar:var(--color-accent);
 
@@ -72,7 +72,7 @@
   --radius-sm:6px; --radius-md:8px; --radius-lg:12px; --radius-xl:16px; --radius-2xl:20px;
 
   /* Sidebar (always dark, independent of app light/dark mode) */
-  --sidebar-bg:#06162B; --sidebar-border:#0E2748; --sidebar-text:#e6edf6;
+  --sidebar-bg:#0A1B4D; --sidebar-border:#16306B; --sidebar-text:#e6edf6;
   --sidebar-text-muted:#93a7c1; --sidebar-icon-muted:#6d84a2;
   --sidebar-section-label:#b7c6dd; --sidebar-group-label:#8199bb; --sidebar-signout-muted:#7d94b4;
 
@@ -908,9 +908,9 @@ html:has(.modal-overlay.open),body:has(.modal-overlay.open){overscroll-behavior-
    type scale, shadows and motion. Festival layer: html.fest-day redefines only
    --fest-* tokens (and the brand tokens it already maps), nothing else. */
 :root{
-  --brand-700:#01024F; --brand-600:#010371; --brand-500:#1c2a9c; --brand-400:#3a49c9; --brand-rgb:1,3,113;
-  --brand-50:rgba(1,3,113,.06); --brand-100:rgba(1,3,113,.12);
-  --accent-600:#D80700; --accent-500:#ef4444; --accent-rgb:216,7,0;
+  --brand-700:#122C94; --brand-600:#1A3FC7; --brand-500:#1c2a9c; --brand-400:#3a49c9; --brand-rgb:26,63,199;
+  --brand-50:rgba(26,63,199,.06); --brand-100:rgba(26,63,199,.12);
+  --accent-600:#0EA5E9; --accent-500:#ef4444; --accent-rgb:14,165,233;
   --n-0:#ffffff; --n-50:#f8fafc; --n-100:#f1f5f9; --n-200:#e2e8f0; --n-300:#cbd5e1; --n-400:#94a3b8;
   --n-500:#64748b; --n-600:#475569; --n-700:#334155; --n-800:#1e293b; --n-900:#0f172a;
   --success-600:#059669; --success-50:#ecfdf5; --warning-600:#d97706; --warning-50:#fffbeb;
@@ -1049,7 +1049,7 @@ kbd,.tb-kbd{font-family:inherit;font-size:11px;font-weight:600;color:var(--n-500
    Only overrides; remove this block to get the previous look back.
 ══════════════════════════════════════════════════════ */
 :root{
-  --navy-rgb:1,3,113; --red-rgb:216,7,0;
+  --navy-rgb:26,63,199; --red-rgb:14,165,233;
   --shadow-xs:0 1px 2px rgba(15,23,42,.05);
   --shadow-sm:0 2px 8px rgba(15,23,42,.06),0 1px 2px rgba(15,23,42,.04);
   --shadow-md:0 8px 24px -8px rgba(15,23,42,.14),0 2px 6px rgba(15,23,42,.05);
@@ -1073,11 +1073,11 @@ body{
 .page.active{animation:uiPageIn .26s var(--ui-ease) both;}
 
 /* Sidebar — gradient, soft edge shadow, quiet uppercase section labels */
-.sidebar{background:linear-gradient(180deg,#071a33 0%,#040f20 100%);border-right:none;box-shadow:1px 0 0 rgba(255,255,255,.04),6px 0 24px -6px rgba(0,0,0,.35);}
+.sidebar{background:linear-gradient(180deg,#0B2160 0%,#06123A 100%);border-right:none;box-shadow:1px 0 0 rgba(255,255,255,.04),6px 0 24px -6px rgba(0,0,0,.35);}
 .nav-item{border-radius:9px;transition:background .15s var(--ui-ease),color .15s,transform .15s;}
 .nav-item:hover{transform:translateX(1px);}
 .nav-item.active{background:linear-gradient(90deg,rgba(var(--red-rgb),.22),rgba(var(--red-rgb),.05));box-shadow:inset 0 0 0 1px rgba(var(--red-rgb),.22);color:#fff;}
-.nav-item.active svg{color:#ff8a85;filter:drop-shadow(0 0 6px rgba(var(--red-rgb),.45));}
+.nav-item.active svg{color:#67E8F9;filter:drop-shadow(0 0 6px rgba(var(--red-rgb),.45));}
 .nav-group-head{border-top:none;margin-top:6px;padding:7px 10px;font-size:10.5px;letter-spacing:.08em;color:#64748b;}
 .nav-group-head:hover{color:#94a3b8;background:transparent;}
 .nav-group-head svg:first-child{width:16px;height:16px;color:#475569;}
@@ -1152,7 +1152,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(var(--nav
   display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08);color:#94a3b8;opacity:0;transition:opacity .15s,background .15s,color .15s;}
 .sb-pin:hover{background:rgba(255,255,255,.16);color:#fff;}
 .sidebar:hover .sb-pin,body.sb-pinned .sb-pin{opacity:1;}
-body.sb-pinned .sb-pin{color:#ff8a85;}
+body.sb-pinned .sb-pin{color:#67E8F9;}
 .sb-pin svg{width:15px;height:15px;}
 @media (max-width:768px){.sb-pin{display:none;}}
 .nav-search kbd{margin-left:auto;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);color:#94a3b8;}

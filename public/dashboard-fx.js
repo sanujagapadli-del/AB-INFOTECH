@@ -18,7 +18,7 @@
     '@keyframes ajfxRise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}',
     '@keyframes ajfxRowIn{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}',
     '@keyframes ajfxPop{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}',
-    '@keyframes ajfxRing{0%{box-shadow:0 0 0 0 rgba(1,3,113,.45)}70%{box-shadow:0 0 0 12px rgba(1,3,113,0)}100%{box-shadow:0 0 0 0 rgba(1,3,113,0)}}',
+    '@keyframes ajfxRing{0%{box-shadow:0 0 0 0 rgba(26,63,199,.45)}70%{box-shadow:0 0 0 12px rgba(26,63,199,0)}100%{box-shadow:0 0 0 0 rgba(26,63,199,0)}}',
     '@keyframes ajfxFlow{from{background-position:0 0}to{background-position:-200% 0}}',
     // 2 · entrance (fill "backwards" so nothing lingers after it)
     '#page-dashboard.ajfx-enter .dash-topbar,#page-dashboard.ajfx-enter .ov-card,#page-dashboard.ajfx-enter .dash-bottom>*,#page-dashboard.ajfx-enter #dashO2dHold{animation:ajfxRise .62s cubic-bezier(.22,1,.36,1) backwards}',
@@ -33,8 +33,8 @@
     // 5 · table rows (beats the app-wide row fade for this table)
     '#page-dashboard #dashTable tbody tr{animation:none}',
     '#page-dashboard #dashTable tbody tr.ajfx-row{animation:ajfxRowIn .42s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--ajfx-i,0) * 32ms)}',
-    '#page-dashboard #dashTable tbody tr:hover td{background:rgba(1,3,113,.035)}',
-    '#page-dashboard #dashTable tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 #D80700}',
+    '#page-dashboard #dashTable tbody tr:hover td{background:rgba(26,63,199,.035)}',
+    '#page-dashboard #dashTable tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 #0EA5E9}',
     // 7 · completion rate
     '.ajfx-rate{margin-top:14px;padding-top:12px;border-top:1px solid var(--gray-100,#f1f5f9)}',
     '.ajfx-rate-top{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--gray-500,#64748b)}',
