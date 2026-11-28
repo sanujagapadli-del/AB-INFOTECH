@@ -226,7 +226,7 @@ app.use(express.static(path.join(__dirname, 'public'), { setHeaders: r => r.setH
 // On a single always-on instance (the traditional/Hostinger deploy target)
 // this is a real limiter; on multi-instance serverless it's best-effort
 // only, since each instance keeps its own counters — the same inherent
-// limitation already documented for sheets-db.js's in-memory state.
+// limitation as any per-instance in-memory state.
 // ══════════════════════════════════════════════════════
 const _rateLimitHits = new Map(); // key -> [timestamps]
 function rateLimit(keyFn, max, windowMs) {
@@ -251,15 +251,20 @@ setInterval(() => {
 }, 5 * 60 * 1000).unref();
 
 // ══════════════════════════════════════════════════════
-// DATABASE — real MySQL when DB_HOST is set, else the Google Sheets
-// backed in-memory adapter (sheets-db.js is a drop-in stand-in for the
-// same mysql2/promise db.query / db.execute / db.getConnection API).
+// DATABASE — MySQL (mysql-db.js) when DB_HOST is set. Without it the app
+// still boots and serves its pages (so it can be deployed before the DB
+// exists); every query then fails with "Database not configured".
 // ══════════════════════════════════════════════════════
 const _usingMysql = !!process.env.DB_HOST;
-const db = _usingMysql ? require('./mysql-db') : require('./sheets-db');
+const _noDb = () => Promise.reject(Object.assign(new Error('Database not configured — set DB_HOST / DB_USER / DB_PASSWORD / DB_NAME'), { code: 'NO_DB' }));
+const db = _usingMysql ? require('./mysql-db') : {
+  init: async () => { console.warn('  ⚠️  DB_HOST is not set — running without a database (pages only).'); },
+  query: _noDb, execute: _noDb, getConnection: _noDb, resync: _noDb,
+};
 const _dbReady = db.init()
   .then(async () => {
-    console.log(_usingMysql ? '  ✅ MySQL DB ready' : '  ✅ Sheets DB ready');
+    if (!_usingMysql) return;
+    console.log('  ✅ MySQL DB ready');
     // Migration: set is_active=1 for users where it is null/empty (added after initial deploy)
     try {
       const [rows] = await db.query('SELECT id, is_active FROM users');
@@ -271,10 +276,7 @@ const _dbReady = db.init()
     } catch(e) { console.warn('  ⚠️ is_active migration skipped:', e.message); }
     // Migrations: columns added after the first deploy (users: page_access,
     // force_logout_at, track_km; delegation_tasks: photo-proof, reference
-    // photo, reference file + voice note; attendance: GPS + address text —
-    // KM lives in its own `daily_km` table). A brand new install gets the
-    // attendance ones from CREATE TABLE in ensureAttendanceTables.
-    // One look at the existing columns, then ALTER only what is missing:
+    // photo, reference file + voice note). One look at the existing columns, then ALTER only what is missing:
     // this used to run 15 ALTERs on every cold start, and every request
     // waits for _dbReady (performance audit 2026-11-24).
     if (_usingMysql) {
@@ -287,18 +289,12 @@ const _dbReady = db.init()
         ['delegation_tasks', 'photo_link', 'TEXT DEFAULT NULL'],
         ['delegation_tasks', 'ref_file_link', 'TEXT DEFAULT NULL'],
         ['delegation_tasks', 'ref_file_name', 'VARCHAR(255) DEFAULT NULL'],
-        ['delegation_tasks', 'audio_link', 'TEXT DEFAULT NULL'],
-        ['attendance', 'lat_in', 'DECIMAL(10,7)'],
-        ['attendance', 'lng_in', 'DECIMAL(10,7)'],
-        ['attendance', 'lat_out', 'DECIMAL(10,7)'],
-        ['attendance', 'lng_out', 'DECIMAL(10,7)'],
-        ['attendance', 'address_in', 'VARCHAR(500)'],
-        ['attendance', 'address_out', 'VARCHAR(500)']
+        ['delegation_tasks', 'audio_link', 'TEXT DEFAULT NULL']
       ];
       let haveCol = null, haveTable = null;
       try {
         const [cols] = await db.query(`SELECT LOWER(table_name) AS t, LOWER(column_name) AS c FROM information_schema.columns
-          WHERE table_schema = DATABASE() AND table_name IN ('users', 'delegation_tasks', 'attendance')`);
+          WHERE table_schema = DATABASE() AND table_name IN ('users', 'delegation_tasks')`);
         haveCol = new Set(cols.map(r => `${r.t}.${r.c}`));
         haveTable = new Set(cols.map(r => r.t));
       } catch (e) { console.warn('  ⚠️ column check skipped, trying every migration:', e.message); }
@@ -311,8 +307,8 @@ const _dbReady = db.init()
     }
   })
   .catch(err => {
-    console.error('  ❌ Sheets DB init failed:', err.message);
-    console.error('  💡 Set GOOGLE_SHEET_ID in .env and share the sheet with the service account.');
+    console.error('  ❌ MySQL DB init failed:', err.message);
+    console.error('  💡 Check DB_HOST / DB_PORT / DB_USER / DB_PASSWORD / DB_NAME in .env.');
   });
 
 // ══════════════════════════════════════════════════════
@@ -606,7 +602,7 @@ async function requireAuth(req, res, next) {
       [[u]] = await db.query('SELECT role, name, is_active, page_access, (force_logout_at IS NOT NULL AND force_logout_at > FROM_UNIXTIME(?)) AS kicked FROM users WHERE id=?',
         [Number(decoded.iat) || 0, decoded.userId]);
     } catch (e) {
-      try { [[u]] = await db.query('SELECT role, name, is_active FROM users WHERE id=?', [decoded.userId]); } catch (e2) { /* fail open — sheets-db / old schema */ }
+      try { [[u]] = await db.query('SELECT role, name, is_active FROM users WHERE id=?', [decoded.userId]); } catch (e2) { /* fail open — old schema */ }
     }
     if (u === undefined) return res.status(401).json({ error: 'Account not found — please sign in again.' });
     if (u) {
@@ -690,6 +686,7 @@ function getTable(type) {
 // a raw `sendServerError(res, err)`.
 function sendServerError(res, err) {
   const rq = res.req || {};
+  if (err && err.code === 'NO_DB') return res.status(503).json({ error: 'Database abhi set nahi hai — admin se DB setup karwayein.' });
   console.error(`[500] ${rq.method || ''} ${rq.originalUrl || rq.url || ''} user=${rq.session ? rq.session.userId : '-'}`, err);
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
 }
@@ -786,7 +783,8 @@ function loadGoogleCreds() {
   } else if (process.env.GOOGLE_CREDENTIALS) {
     creds = JSON.parse(process.env.GOOGLE_CREDENTIALS);
   } else {
-    creds = require('./credentials.json');
+    try { creds = require('./credentials.json'); }
+    catch (e) { throw new Error('Google credentials not set (GOOGLE_CREDENTIALS_B64 or credentials.json)'); }
   }
   if (creds && creds.private_key) {
     creds.private_key = creds.private_key.replace(/\\\\n/g, '\n').replace(/\\n/g, '\n');
@@ -825,7 +823,9 @@ async function getSheetsClient(scopes) {
 // Pre-warm Google auth on startup (reduces cold start time) — long-running
 // server only; on Vercel every cold start would pay for it even when the
 // request never touches Sheets.
-if (!process.env.VERCEL) (async () => {
+const _hasGoogleCreds = !!(process.env.GOOGLE_CREDENTIALS_CELESTILE_B64 || process.env.GOOGLE_CREDENTIALS_B64 || process.env.GOOGLE_CREDENTIALS
+  || require('fs').existsSync(path.join(__dirname, 'credentials.json')));
+if (!process.env.VERCEL && _hasGoogleCreds) (async () => {
   try {
     await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
     console.log('  ✅ Google Auth pre-warmed');
@@ -5808,6 +5808,5 @@ if (process.env.VERCEL) {
 } else {
   _dbReady.finally(() => app.listen(PORT, () => {
     console.log(`\n  ✦ Task Manager: http://localhost:${PORT}`);
-    console.log(`  Login: admin@ajantaelectronics.com / Ajanta@2024\n`);
   }));
 }
