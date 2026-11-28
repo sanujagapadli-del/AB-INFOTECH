@@ -1,0 +1,47 @@
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Credentials
+credentials.json
+*credentials*.json
+*service-account*.json
+token.json
+*.pem
+*.key
+creds_b64.txt
+*creds*.txt
+*_b64.txt
+
+# Dependencies
+node_modules/
+
+# Runtime upload blobs & local data
+data/
+uploads/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+.vercel
+.env*
+.gitignore
+.vercel
+.env*
+
+# Local Tally sync utility (runs on a different computer, not part of the app)
+tally-sync/
+
+# Local bundles / keys — never commit (tally-sync.zip holds the service-account key)
+*.zip
+KEY*.txt

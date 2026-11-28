@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Ajanta Appliances Task Manager</title>
+<link rel="icon" type="image/png" href="/logo-mark-sm.png"/>
+<script>
+(function(){
+  try{
+    var saved=localStorage.getItem('loginTheme');
+    var theme=saved||((window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');
+    document.documentElement.setAttribute('data-theme',theme);
+  }catch(e){}
+})();
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root{
+    --color-primary:#010371;
+    --color-primary-dark:#01024F;
+    --color-primary-light:rgba(1,3,113,.10);
+    --color-primary-ring:rgba(1,3,113,.22);
+    --color-primary-text:#ffffff;
+    --shadow-glow:0 10px 32px rgba(1,3,113,.30);
+    --app-bg:#f2f5f9;
+
+    --color-accent:#D80700;
+    --color-accent-dark:#9C0500;
+    --color-accent-light:rgba(216,7,0,.10);
+    --color-accent-ring:rgba(216,7,0,.22);
+
+    --gray-50:#f8fafc; --gray-100:#f1f5f9; --gray-200:#e2e8f0; --gray-300:#cbd5e1;
+    --gray-400:#94a3b8; --gray-500:#64748b; --gray-600:#475569; --gray-700:#334155;
+    --gray-800:#1e293b; --gray-900:#0f172a;
+
+    --color-danger:#dc2626; --color-danger-bg:#fef2f2; --color-danger-border:#fecaca; --color-danger-text:#b91c1c;
+    --color-info-bg:#eff6ff; --color-info-border:#bfdbfe; --color-info-text:#1d4ed8;
+    --color-purple:#7c3aed;
+
+    --surface:#ffffff; --surface-alt:#f8fafc;
+    --text-primary:var(--gray-900); --text-secondary:var(--gray-500); --text-muted:var(--gray-400);
+
+    --shadow-xs:0 1px 2px rgba(0,0,0,0.05);
+    --shadow-sm:0 1px 3px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md:0 4px 12px rgba(0,0,0,0.08),0 2px 4px rgba(0,0,0,0.04);
+    --shadow-xl:0 20px 48px rgba(0,0,0,0.14),0 6px 16px rgba(0,0,0,0.06);
+
+    --border-light:#f1f5f9; --border-base:#e2e8f0; --border-strong:#cbd5e1;
+    --radius-sm:6px; --radius-md:8px; --radius-lg:12px; --radius-xl:16px; --radius-2xl:20px;
+  }
+
+  :root[data-theme="dark"]{
+    --app-bg:#0a0f1c;
+    --surface:#131b2e;
+    --surface-alt:#1a2338;
+    --text-primary:#e8edf5;
+    --text-secondary:#9fb0c7;
+    --text-muted:#6b7c94;
+    --border-light:#1f2a40;
+    --border-base:#283349;
+    --border-strong:#3a4863;
+    --color-danger-bg:rgba(220,38,38,.14); --color-danger-border:rgba(220,38,38,.38); --color-danger-text:#fca5a5;
+    --color-info-bg:rgba(37,99,235,.14); --color-info-border:rgba(37,99,235,.38); --color-info-text:#93c5fd;
+    --shadow-xl:0 20px 48px rgba(0,0,0,.45),0 6px 16px rgba(0,0,0,.3);
+    --shadow-sm:0 1px 3px rgba(0,0,0,.4);
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+
+  @keyframes fadeSlide{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
+  @keyframes fadeInLeft{from{opacity:0;transform:translateX(-14px);}to{opacity:1;transform:translateX(0);}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @keyframes shimmer{from{background-position:200% 0;}to{background-position:-200% 0;}}
+  @keyframes pulseDot{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.5);}50%{box-shadow:0 0 0 5px rgba(34,197,94,0);}}
+  @keyframes logoBob{0%,100%{transform:translateY(0);}50%{transform:translateY(-4px);}}
+  @keyframes blink{0%,92%,100%{transform:scaleY(1);}96%{transform:scaleY(.08);}}
+  /* Line draws in (0-45%), holds fully visible (45-80%), then the whole line fades
+     out together (80-92%) rather than "unwinding" — simpler than an exact-position
+     retreat and guaranteed to stay visually connected with the dots below, since
+     both fade in the same window. Opacity and dashoffset both bottom out by 100%,
+     matching 0%'s start state, so the infinite loop has no visible snap at the seam. */
+  @keyframes drawLine{0%{stroke-dashoffset:100;opacity:1;}45%{stroke-dashoffset:0;opacity:1;}80%{stroke-dashoffset:0;opacity:1;}92%{stroke-dashoffset:0;opacity:0;}100%{stroke-dashoffset:0;opacity:0;}}
+  /* Each dot pops in as the draw sweeps past its position, then all fade out
+     together with the line at 80-92% — kept on the chart's own 3.6s infinite
+     timeline so they never drift out of sync with it. */
+  @keyframes dotShow1{0%,6%{opacity:0;transform:scale(.4);}9%{opacity:1;transform:scale(1.3);}13%{opacity:1;transform:scale(1);}80%{opacity:1;transform:scale(1);}92%{opacity:0;transform:scale(.6);}100%{opacity:0;}}
+  @keyframes dotShow2{0%,14%{opacity:0;transform:scale(.4);}17%{opacity:1;transform:scale(1.3);}21%{opacity:1;transform:scale(1);}80%{opacity:1;transform:scale(1);}92%{opacity:0;transform:scale(.6);}100%{opacity:0;}}
+  @keyframes dotShow3{0%,23%{opacity:0;transform:scale(.4);}26%{opacity:1;transform:scale(1.3);}30%{opacity:1;transform:scale(1);}80%{opacity:1;transform:scale(1);}92%{opacity:0;transform:scale(.6);}100%{opacity:0;}}
+  @keyframes dotShow4{0%,31%{opacity:0;transform:scale(.4);}35%{opacity:1;transform:scale(1.3);}39%{opacity:1;transform:scale(1);}80%{opacity:1;transform:scale(1);}92%{opacity:0;transform:scale(.6);}100%{opacity:0;}}
+  @keyframes dotShow5{0%,41%{opacity:0;transform:scale(.4);}45%{opacity:1;transform:scale(1.3);}49%{opacity:1;transform:scale(1);}80%{opacity:1;transform:scale(1);}92%{opacity:0;transform:scale(.6);}100%{opacity:0;}}
+  @keyframes barPulse{0%,100%{transform:scaleY(.4);}50%{transform:scaleY(1);}}
+  @keyframes chipCycle{0%{opacity:0;transform:translateY(6px);}8%{opacity:1;transform:translateY(0);}30%{opacity:1;transform:translateY(0);}38%{opacity:0;transform:translateY(-6px);}100%{opacity:0;}}
+  @keyframes conveyorMove{to{background-position-x:-24px;}}
+  @keyframes rideAcross{0%{left:-8%;}100%{left:104%;}}
+  @keyframes stampIn{0%,55%{opacity:0;transform:scale(.4) rotate(-15deg);}68%{opacity:1;transform:scale(1.15) rotate(0deg);}80%{transform:scale(1) rotate(0deg);}100%{opacity:1;transform:scale(1) rotate(0deg);}}
+  @keyframes steamRise{0%{opacity:0;transform:translate(0,0) scaleY(.6);}25%{opacity:.75;}60%{opacity:.55;transform:translate(2px,-9px) scaleY(1.1);}100%{opacity:0;transform:translate(-1px,-17px) scaleY(1.3);}}
+  @keyframes quipCycle{0%{opacity:0;transform:translateY(4px);}4%{opacity:1;transform:translateY(0);}22%{opacity:1;transform:translateY(0);}28%{opacity:0;transform:translateY(-4px);}100%{opacity:0;}}
+  @keyframes blob1{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(40px,30px) scale(1.08);}}
+  @keyframes blob2{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(-35px,-30px) scale(1.1);}}
+  @keyframes blob3{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(-25px,28px) scale(.94);}}
+  @keyframes idleBob{0%,100%{transform:translate(-50%,0);}50%{transform:translate(-50%,-4px);}}
+  @keyframes cardShake{10%,90%{transform:translateX(-1px);}20%,80%{transform:translateX(2px);}30%,50%,70%{transform:translateX(-4px);}40%,60%{transform:translateX(4px);}}
+  @keyframes flowerFly{0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(0deg);}15%{opacity:1;}100%{opacity:0;transform:translate(calc(-50% + var(--tx)),calc(-50% + var(--ty))) scale(1) rotate(90deg);}}
+  @keyframes veinPop{0%{opacity:0;transform:scale(.3);}40%{opacity:1;transform:scale(1.3);}70%{transform:scale(.9);}100%{opacity:1;transform:scale(1);}}
+  @keyframes bounceHappy{0%,100%{transform:translate(-50%,0);}30%{transform:translate(-50%,-10px);}55%{transform:translate(-50%,0);}75%{transform:translate(-50%,-4px);}}
+  @keyframes sheen{from{transform:translateX(-120%) skewX(-20deg);}to{transform:translateX(220%) skewX(-20deg);}}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}
+    .blob{opacity:.5;}
+    .scene-bars span{transform:scaleY(.75) !important;}
+    .chip{opacity:1 !important;transform:none !important;}
+    .quip{opacity:0;}
+    .quip.qs-static{opacity:1 !important;}
+    .greeting-pill,.headline,.scene,.quip-strip,.brand-bottom,.field,.card{opacity:1 !important;transform:none !important;}
+    .mascot{transition:none !important;}
+  }
+
+  html,body{height:100%;}
+  body{
+    font-family:'Inter',sans-serif;
+    background:var(--app-bg);
+    color:var(--text-primary);
+  }
+
+  a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px;}
+
+  .page{min-height:100vh;display:flex;}
+
+  /* ══════════ LEFT BRAND PANEL (always dark) ══════════ */
+  .brand-panel{
+    flex:0 0 54%;max-width:54%;min-height:100vh;position:relative;overflow:hidden;
+    background:linear-gradient(135deg,#050b1e 0%,#0a1330 48%,#0d1c40 100%);
+    color:#e6edf6;display:flex;flex-direction:column;justify-content:space-between;
+    padding:42px 54px;
+  }
+  .blob{position:absolute;border-radius:50%;filter:blur(72px);pointer-events:none;z-index:0;opacity:.85;}
+  .blob-1{width:300px;height:300px;top:-90px;left:-60px;background:radial-gradient(circle,rgba(216,7,0,.30),transparent 70%);animation:blob1 22s ease-in-out infinite;}
+  .blob-2{width:340px;height:340px;bottom:-110px;right:-80px;background:radial-gradient(circle,rgba(1,3,113,.55),transparent 70%);animation:blob2 26s ease-in-out infinite reverse;}
+  .blob-3{width:260px;height:260px;top:38%;left:58%;background:radial-gradient(circle,rgba(251,191,36,.18),transparent 70%);animation:blob3 18s ease-in-out infinite;}
+  .grid-overlay{
+    position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);
+    background-size:46px 46px;
+    -webkit-mask-image:radial-gradient(circle at 45% 42%,#000 0%,transparent 72%);
+    mask-image:radial-gradient(circle at 45% 42%,#000 0%,transparent 72%);
+  }
+
+  .brand-top{position:relative;z-index:1;display:flex;align-items:center;gap:12px;animation:fadeInLeft .6s ease both;}
+  .brand-logo{width:40px;height:40px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;animation:logoBob 4.2s ease-in-out infinite;}
+  .brand-logo img{width:28px;height:28px;object-fit:contain;}
+  .brand-name{font-size:15px;font-weight:800;letter-spacing:-.2px;}
+  .brand-sub{font-size:11px;color:#93a7c1;font-weight:500;}
+
+  .brand-mid{position:relative;z-index:1;display:flex;flex-direction:column;gap:20px;max-width:460px;}
+  .fade-up{opacity:0;animation:fadeUp .6s cubic-bezier(.16,1,.3,1) both;}
+
+  .greeting-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);font-size:12px;color:#cbd5e1;width:fit-content;animation-delay:.05s;}
+  .pulse-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;animation:pulseDot 2s infinite;}
+
+  .headline{font-size:29px;line-height:1.28;font-weight:800;letter-spacing:-.5px;color:#f5f7fb;animation-delay:.13s;}
+  .headline .accent{background:linear-gradient(90deg,#fbbf24,#f43f5e);-webkit-background-clip:text;background-clip:text;color:transparent;}
+
+  .scene{display:flex;gap:14px;align-items:flex-start;animation-delay:.21s;}
+  .scene-card{flex:1;min-width:0;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:13px;}
+  .scene-dots{display:flex;gap:5px;margin-bottom:9px;}
+  .scene-dots span{width:7px;height:7px;border-radius:50%;display:block;}
+  .scene-dots span:nth-child(1){background:#f87171;}
+  .scene-dots span:nth-child(2){background:#fbbf24;}
+  .scene-dots span:nth-child(3){background:#4ade80;}
+  .scene-title-bar{height:7px;width:58%;border-radius:4px;margin-bottom:11px;background:linear-gradient(90deg,rgba(255,255,255,.09),rgba(255,255,255,.28),rgba(255,255,255,.09));background-size:200% 100%;animation:shimmer 2.3s linear infinite;}
+  .scene-chart{display:block;width:100%;height:46px;margin-bottom:8px;}
+  .scene-chart path{stroke-dasharray:100;stroke-dashoffset:100;animation:drawLine 3.6s ease-in-out infinite;}
+  /* nth-child counts the <defs> sibling too — the 5 circles are children 3-7, not 1-5 */
+  .scene-chart circle{opacity:0;transform-box:fill-box;transform-origin:center;animation-duration:3.6s;animation-timing-function:ease;animation-iteration-count:infinite;}
+  .scene-chart circle:nth-child(3){animation-name:dotShow1;}
+  .scene-chart circle:nth-child(4){animation-name:dotShow2;}
+  .scene-chart circle:nth-child(5){animation-name:dotShow3;}
+  .scene-chart circle:nth-child(6){animation-name:dotShow4;}
+  .scene-chart circle:nth-child(7){animation-name:dotShow5;}
+  .scene-bars{display:flex;align-items:flex-end;gap:5px;height:26px;}
+  .scene-bars span{flex:1;border-radius:2px;background:linear-gradient(180deg,#fbbf24,#f43f5e);transform-origin:bottom;animation:barPulse 2.4s ease-in-out infinite;}
+  .scene-bars span:nth-child(1){animation-delay:0s;}
+  .scene-bars span:nth-child(2){animation-delay:.15s;}
+  .scene-bars span:nth-child(3){animation-delay:.3s;}
+  .scene-bars span:nth-child(4){animation-delay:.45s;}
+  .scene-bars span:nth-child(5){animation-delay:.6s;}
+  .scene-bars span:nth-child(6){animation-delay:.75s;}
+
+  .chips{display:flex;flex-direction:column;gap:8px;width:126px;flex:none;}
+  .chip{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#cbd5e1;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);padding:6px 9px;border-radius:8px;opacity:0;animation:chipCycle 9s ease infinite;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .chip .dot{width:6px;height:6px;border-radius:50%;flex:none;}
+  .chip:nth-child(1){animation-delay:0s;}
+  .chip:nth-child(2){animation-delay:3s;}
+  .chip:nth-child(3){animation-delay:6s;}
+
+  .conveyor{position:relative;height:30px;margin-top:2px;}
+  .conveyor-line{position:absolute;top:50%;left:0;right:0;height:2px;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.28) 0 9px,transparent 9px 18px);animation:conveyorMove 1s linear infinite;}
+  .rider{position:absolute;top:50%;transform:translateY(-50%);font-size:16px;left:-8%;animation:rideAcross 6s linear infinite;}
+  .rider .stamp{position:absolute;top:-9px;right:-7px;font-size:10px;opacity:0;animation:stampIn 6s ease infinite;}
+  .rider.r1{animation-delay:0s;}
+  .rider.r1 .stamp{animation-delay:0s;}
+  .rider.r2{animation-delay:2s;}
+  .rider.r2 .stamp{animation-delay:2s;}
+  .rider.r3{animation-delay:4s;}
+  .rider.mug .steam{position:absolute;top:-9px;left:4px;width:3px;height:9px;border-radius:3px;background:rgba(255,255,255,.6);opacity:0;animation:steamRise 1.8s ease-in-out infinite;}
+  .rider.mug .steam.s2{left:9px;height:7px;animation-delay:.6s;}
+
+  .quip-strip{position:relative;height:17px;font-size:12px;color:#a8b7cc;font-style:italic;animation-delay:.29s;}
+  .quip{position:absolute;left:0;top:0;right:0;opacity:0;animation:quipCycle 14s ease infinite;}
+  .quip:nth-child(1){animation-delay:0s;}
+  .quip:nth-child(2){animation-delay:3.5s;}
+  .quip:nth-child(3){animation-delay:7s;}
+  .quip:nth-child(4){animation-delay:10.5s;}
+
+  .brand-bottom{position:relative;z-index:1;font-size:11px;color:#7d94b4;line-height:1.7;animation:fadeUp .6s ease .32s both;}
+  .brand-bottom strong{color:#c3d0e4;}
+
+  @media (max-width:1024px){
+    .brand-panel{display:none;}
+    .form-panel{flex:0 0 100% !important;max-width:100% !important;}
+    .mobile-brand{display:flex !important;}
+  }
+
+  /* ══════════ RIGHT FORM PANEL (theme-aware) ══════════ */
+  .form-panel{flex:1;min-height:100vh;position:relative;display:flex;align-items:center;justify-content:center;padding:80px 22px 32px;background:var(--app-bg);transition:background .25s;}
+
+  .theme-toggle{
+    position:absolute;top:20px;right:20px;width:38px;height:38px;border-radius:50%;
+    background:var(--surface);border:1px solid var(--border-base);box-shadow:var(--shadow-sm);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-secondary);
+    transition:transform .18s,color .18s;
+  }
+  .theme-toggle:hover{transform:translateY(-1px);color:var(--color-primary);}
+  .theme-toggle svg{width:18px;height:18px;display:block;}
+  .theme-toggle .icon-moon{display:none;}
+  :root[data-theme="dark"] .theme-toggle .icon-sun{display:none;}
+  :root[data-theme="dark"] .theme-toggle .icon-moon{display:block;}
+
+  .mobile-brand{display:none;align-items:center;gap:9px;position:absolute;top:22px;left:50%;transform:translateX(-50%);}
+  .mobile-brand img{width:26px;height:26px;object-fit:contain;}
+  .mobile-brand span{font-size:13px;font-weight:800;color:var(--text-primary);}
+
+  .card{
+    position:relative;width:100%;max-width:24rem;background:var(--surface);border-radius:var(--radius-2xl);
+    box-shadow:var(--shadow-xl);border:1px solid var(--border-light);padding:38px 34px 28px;z-index:1;
+    animation:fadeSlide .5s cubic-bezier(.16,1,.3,1) both;
+  }
+  .card.shake{animation:fadeSlide .5s cubic-bezier(.16,1,.3,1) both,cardShake .5s ease;}
+
+  /* Mascot */
+  .mascot{position:absolute;left:50%;bottom:100%;width:88px;height:78px;transform:translate(-50%,60px);opacity:0;pointer-events:none;transition:transform .45s cubic-bezier(.34,1.56,.64,1),opacity .35s ease;z-index:0;}
+  .mascot.peek{opacity:1;transform:translate(-50%,26px);}
+  .mascot.state-neutral{animation:idleBob 3.6s ease-in-out infinite;}
+  .mascot.state-happy{animation:bounceHappy .7s ease 1;}
+  .mhead{position:relative;width:74px;height:62px;margin:0 auto;background:#fbbf24;border-radius:50% 50% 46% 46%;box-shadow:0 4px 10px rgba(0,0,0,.18);}
+  .mblush{position:absolute;top:34px;width:11px;height:6px;border-radius:50%;background:#fb7185;opacity:0;transition:opacity .2s;}
+  .mblush.l{left:8px;} .mblush.r{right:8px;}
+  .state-happy .mblush{opacity:.75;}
+  .meyes{position:absolute;top:22px;left:0;right:0;display:flex;justify-content:center;gap:16px;}
+  .eye{width:8px;height:8px;border-radius:50%;background:#3a2c1a;animation:blink 4.6s ease-in-out infinite;}
+  .state-happy .eye{width:11px;height:6px;background:transparent;border-top:2.5px solid #3a2c1a;border-radius:50%;animation:none;}
+  .state-angry .eye{width:8px;height:5px;border-radius:1px;animation:none;}
+  .mbrows{position:absolute;top:15px;left:0;right:0;display:flex;justify-content:center;gap:12px;opacity:0;}
+  .mbrow{width:12px;height:2.5px;border-radius:2px;background:#3a2c1a;}
+  .state-angry .mbrows{opacity:1;}
+  .state-angry .mbrow.l{transform:rotate(18deg) translate(1px,0);}
+  .state-angry .mbrow.r{transform:rotate(-18deg) translate(-1px,0);}
+  .mmouth{position:absolute;top:38px;left:50%;transform:translateX(-50%);width:14px;height:3px;border-radius:2px;background:#3a2c1a;transition:all .18s;}
+  .state-happy .mmouth{width:24px;height:12px;border-radius:0 0 14px 14px;background:transparent;border:none;border-bottom:3px solid #3a2c1a;border-left:3px solid #3a2c1a;border-right:3px solid #3a2c1a;top:34px;}
+  .state-angry .mmouth{width:16px;height:8px;border-radius:8px 8px 0 0;background:transparent;border-top:3px solid #3a2c1a;top:40px;}
+  .vein{position:absolute;top:6px;right:14px;width:9px;height:11px;opacity:0;background:#dc2626;clip-path:polygon(40% 0,60% 0,45% 40%,70% 40%,30% 100%,45% 55%,20% 55%);}
+  .state-angry .vein{animation:veinPop .55s ease 1;}
+  .mhand{position:absolute;top:17px;width:18px;height:18px;border-radius:50%;background:#fff7e6;border:2px solid #f2b90a;box-shadow:0 2px 4px rgba(0,0,0,.2);opacity:0;transform:translateY(14px) scale(.6);transition:all .3s cubic-bezier(.34,1.56,.64,1);z-index:2;}
+  .mhand.l{left:16px;} .mhand.r{right:16px;}
+  .state-shy .mhand{opacity:1;transform:translateY(0) scale(1);}
+
+  .flower-layer{position:absolute;left:50%;top:38%;width:0;height:0;pointer-events:none;z-index:2;}
+  .flower{position:absolute;left:50%;top:50%;font-size:17px;opacity:0;animation:flowerFly .9s ease-out forwards;}
+
+  .card h2{position:relative;z-index:1;font-size:21px;font-weight:800;color:var(--text-primary);margin-bottom:4px;letter-spacing:-.4px;}
+  .card p.sub{position:relative;z-index:1;font-size:13.5px;color:var(--text-secondary);margin-bottom:22px;font-weight:400;}
+
+  .banner{position:relative;z-index:1;padding:11px 14px;border-radius:10px;font-size:12.5px;font-weight:500;margin-bottom:16px;display:none;}
+  .banner.error{background:var(--color-danger-bg);border:1.5px solid var(--color-danger-border);color:var(--color-danger-text);}
+  .banner.info{background:var(--color-info-bg);border:1.5px solid var(--color-info-border);color:var(--color-info-text);}
+
+  .field{position:relative;z-index:1;margin-bottom:16px;opacity:0;animation:fadeUp .45s ease both;}
+  .field:nth-of-type(1){animation-delay:.05s;}
+  .field:nth-of-type(2){animation-delay:.11s;}
+  .field:nth-of-type(3){animation-delay:.17s;}
+  label{font-size:10px;font-weight:800;color:var(--text-secondary);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:.6px;}
+  .input-wrap{position:relative;}
+  .input-wrap .icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--color-primary-ring);pointer-events:none;display:flex;transition:color .2s;}
+  .input-wrap .icon svg{width:15px;height:15px;}
+  .input-wrap:focus-within .icon{color:var(--color-primary);}
+  input{
+    width:100%;padding:12.5px 14px 12.5px 40px;border:1.5px solid var(--border-base);border-radius:12px;
+    font-size:13.5px;font-family:'Inter',sans-serif;outline:none;transition:all .2s;
+    color:var(--text-primary);background:var(--surface-alt);font-weight:500;
+  }
+  input:focus{border-color:var(--color-primary);box-shadow:0 0 0 4px var(--color-primary-ring);background:var(--surface);}
+  input::placeholder{color:var(--gray-400);font-weight:400;}
+
+  .field-hint{font-size:11.5px;color:var(--text-secondary);margin-top:6px;line-height:1.5;}
+
+  .eye-btn{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;padding:5px;color:var(--gray-400);display:flex;border-radius:7px;transition:all .18s;}
+  .eye-btn:hover{color:var(--color-primary);background:var(--color-primary-light);}
+  .eye-btn svg{display:block;width:17px;height:17px;}
+
+  .btn-submit{
+    position:relative;z-index:1;width:100%;padding:13.5px;background:var(--color-primary);color:#fff;border:none;border-radius:12px;
+    font-size:14.5px;font-weight:700;font-family:'Inter',sans-serif;cursor:pointer;transition:transform .2s,box-shadow .2s;
+    margin-top:6px;letter-spacing:.2px;box-shadow:var(--shadow-glow);overflow:hidden;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+  }
+  .btn-submit::after{content:'';position:absolute;top:0;bottom:0;width:55%;background:linear-gradient(115deg,transparent,rgba(255,255,255,.22),transparent);transform:translateX(-120%) skewX(-20deg);}
+  .btn-submit:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 30px rgba(1,3,113,.4);}
+  .btn-submit:hover:not(:disabled)::after{animation:sheen .8s ease;}
+  .btn-submit:active:not(:disabled){transform:translateY(0);}
+  .btn-submit:disabled{cursor:default;opacity:.85;}
+  .spinner{width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;animation:spin .7s linear infinite;display:none;}
+  .btn-submit.loading .spinner{display:inline-block;}
+
+  .card-footer{position:relative;z-index:1;margin-top:22px;padding-top:18px;border-top:1px solid var(--border-light);text-align:center;}
+  .card-footer .fname{font-size:12px;font-weight:700;color:var(--text-primary);}
+  .card-footer .ftag{font-size:11px;color:var(--text-secondary);margin-top:1px;}
+  .card-footer .fpower{font-size:10.5px;color:var(--text-muted);margin-top:9px;}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- ═══ LEFT BRAND PANEL ═══ -->
+  <div class="brand-panel">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+    <div class="grid-overlay"></div>
+
+    <div class="brand-top">
+      <div class="brand-logo"><img src="/logo-mark-sm.png" alt=""/></div>
+      <div>
+        <div class="brand-name">Ajanta Appliances</div>
+        <div class="brand-sub">Task Manager</div>
+      </div>
+    </div>
+
+    <div class="brand-mid">
+      <div class="greeting-pill fade-up">
+        <span class="pulse-dot"></span>
+        <span id="greetingText">Good morning · Today</span>
+      </div>
+
+      <h1 class="headline fade-up">Every task, every dealer,<br/><span class="accent">tracked in real time.</span></h1>
+
+      <div class="scene fade-up" aria-hidden="true">
+        <div class="scene-card">
+          <div class="scene-dots"><span></span><span></span><span></span></div>
+          <div class="scene-title-bar"></div>
+          <svg class="scene-chart" viewBox="0 0 200 50" preserveAspectRatio="none">
+            <path d="M2,40 L40,28 L78,34 L116,14 L154,20 L198,6" fill="none" stroke="url(#lineGrad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pathLength="100"/>
+            <defs>
+              <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#fbbf24"/>
+                <stop offset="100%" stop-color="#f43f5e"/>
+              </linearGradient>
+            </defs>
+            <circle cx="40" cy="28" r="3" fill="#fbbf24"/>
+            <circle cx="78" cy="34" r="3" fill="#fb923c"/>
+            <circle cx="116" cy="14" r="3" fill="#f97316"/>
+            <circle cx="154" cy="20" r="3" fill="#f43f5e"/>
+            <circle cx="198" cy="6" r="3" fill="#f43f5e"/>
+          </svg>
+          <div class="scene-bars">
+            <span style="height:100%"></span><span style="height:100%"></span><span style="height:100%"></span>
+            <span style="height:100%"></span><span style="height:100%"></span><span style="height:100%"></span>
+          </div>
+        </div>
+        <div class="chips">
+          <div class="chip"><span class="dot" style="background:#4ade80"></span>Order dispatched</div>
+          <div class="chip"><span class="dot" style="background:#fbbf24"></span>FMS step done</div>
+          <div class="chip"><span class="dot" style="background:#60a5fa"></span>Ledger synced</div>
+        </div>
+      </div>
+
+      <div class="conveyor fade-up" aria-hidden="true">
+        <div class="conveyor-line"></div>
+        <span class="rider r1">📦<span class="stamp">✅</span></span>
+        <span class="rider r2">📦<span class="stamp">✅</span></span>
+        <span class="rider r3 mug">☕<span class="steam"></span><span class="steam s2"></span></span>
+      </div>
+
+      <div class="quip-strip fade-up" aria-hidden="true">
+        <span class="quip">Chai break khatam, tasks abhi bhi pending hain.</span>
+        <span class="quip">No task left behind. Mostly.</span>
+        <span class="quip">Warranty claims move faster than our office WiFi. Usually.</span>
+        <span class="quip">Dashboard doesn't lie. Excel sheets, on the other hand…</span>
+      </div>
+    </div>
+
+    <div class="brand-bottom">
+      <div>Plan it. Track it. Ship it.</div>
+      <div>© <span id="year"></span> <strong>Ajanta Appliances</strong> · Powered by VIVONIX Digital Solutions</div>
+    </div>
+  </div>
+
+  <!-- ═══ RIGHT FORM PANEL ═══ -->
+  <div class="form-panel">
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme" onclick="toggleTheme()">
+      <svg class="icon-sun" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.4M12 19.6V22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2 12h2.4M19.6 12H22M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></svg>
+      <svg class="icon-moon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>
+    </button>
+
+    <div class="mobile-brand">
+      <img src="/logo-mark-sm.png" alt=""/>
+      <span>Ajanta Appliances Task Manager</span>
+    </div>
+
+    <div class="card" id="card">
+      <div class="mascot" id="mascot" aria-hidden="true">
+        <div class="flower-layer" id="flowerLayer"></div>
+        <div class="mhead">
+          <div class="mblush l"></div><div class="mblush r"></div>
+          <div class="mbrows"><div class="mbrow l"></div><div class="mbrow r"></div></div>
+          <div class="meyes"><span class="eye"></span><span class="eye"></span></div>
+          <div class="mmouth"></div>
+          <div class="vein"></div>
+          <div class="mhand l"></div>
+          <div class="mhand r"></div>
+        </div>
+      </div>
+
+      <h2>Welcome back 👋</h2>
+      <p class="sub">Sign in to continue to your workspace</p>
+
+      <div class="banner error" id="err"></div>
+
+      <form id="loginForm" autocomplete="off" onsubmit="handleSubmit(event)">
+        <div class="field" id="fieldEmail">
+          <label>Email Address</label>
+          <div class="input-wrap">
+            <span class="icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6 12 13 2 6"/></svg></span>
+            <input type="email" id="email" placeholder="you@example.com" readonly/>
+          </div>
+        </div>
+
+        <div class="field" id="fieldName" style="display:none">
+          <label>Full Name</label>
+          <div class="input-wrap">
+            <span class="icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg></span>
+            <input type="text" id="name" placeholder="As it appears on your account" readonly/>
+          </div>
+          <div class="field-hint" id="nameHint"></div>
+        </div>
+
+        <div class="field" id="fieldPassword">
+          <label>Password</label>
+          <div class="input-wrap">
+            <span class="icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+            <input type="password" id="password" placeholder="Enter your password" readonly style="padding-right:40px"/>
+            <button type="button" class="eye-btn" onclick="togglePassword()" id="eyeBtn" title="Show/hide password">
+              <svg id="eyeIconShow" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg id="eyeIconHide" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="display:none"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <button class="btn-submit" type="submit" id="submitBtn">
+          <span class="spinner"></span>
+          <span class="btn-label">Sign In →</span>
+        </button>
+      </form>
+
+      <div class="card-footer">
+        <div class="fname">Ajanta Appliances Task Manager</div>
+        <div class="ftag">Plan it. Track it. Ship it.</div>
+        <div class="fpower">Powered by VIVONIX Digital Solutions</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+document.getElementById('year').textContent = new Date().getFullYear();
+
+/* ── Theme toggle ── */
+function toggleTheme(){
+  var cur = document.documentElement.getAttribute('data-theme') || 'light';
+  var next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try{ localStorage.setItem('loginTheme', next); }catch(e){}
+}
+
+/* ── Greeting pill ── */
+(function updateGreeting(){
+  var h = new Date().getHours();
+  var greeting = h < 12 ? 'Good morning' : (h < 17 ? 'Good afternoon' : 'Good evening');
+  var dateStr = new Date().toLocaleDateString('en-IN', { weekday:'long', day:'numeric', month:'long' });
+  var el = document.getElementById('greetingText');
+  if (el) el.textContent = greeting + ' · ' + dateStr;
+})();
+
+/* ── Password show/hide ── */
+function togglePassword(){
+  var inp = document.getElementById('password');
+  var show = document.getElementById('eyeIconShow');
+  var hide = document.getElementById('eyeIconHide');
+  if (inp.type === 'password'){ inp.type = 'text'; show.style.display = 'none'; hide.style.display = 'block'; }
+  else { inp.type = 'password'; show.style.display = 'block'; hide.style.display = 'none'; }
+}
+
+/* ── Autofill guard: fields start readonly, drop it on focus, force-clear shortly after render ── */
+['email','name','password'].forEach(function(id){
+  var el = document.getElementById(id);
+  el.addEventListener('focus', function(){ el.removeAttribute('readonly'); });
+});
+setTimeout(function(){
+  ['email','name','password'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (document.activeElement !== el) el.value = '';
+  });
+}, 350);
+
+/* ── Existing session check ── */
+// A still-valid login goes straight back to the app. A busy / cold server (or a
+// network blip) used to leave staff on this form as if logged out (client list
+// 2026-10-30 #8) — retry a few times, then say so instead of asking for the password.
+(async function checkExistingSession(){
+  for (var attempt = 0; attempt < 4; attempt++) {
+    try {
+      var r = await fetch('/api/me', { credentials:'include', cache:'no-store' });
+      if (r.ok) { window.location.replace('/app'); return; }
+      if (r.status === 401) return; // genuinely not signed in — show the form
+      var body = null; try { body = await r.json(); } catch(e) {}
+      if ((r.status === 403 || r.status === 404) && body && typeof body.error === 'string') return;
+    } catch(e) {}
+    await new Promise(function(res){ setTimeout(res, 1500 * (attempt + 1)); });
+  }
+  var b = document.getElementById('err');
+  if (b) {
+    b.className = 'banner info';
+    b.innerHTML = 'Server abhi busy hai — aap shayad logged in hi hain. <a href="/app" style="font-weight:700">Dobara try karein</a> ya neeche login karein.';
+    b.style.display = 'block';
+  }
+})();
+
+/* ══════════ Mascot (decorative only — never blocks the login flow) ══════════ */
+var mascot = document.getElementById('mascot');
+var card = document.getElementById('card');
+var emailEl = document.getElementById('email');
+var nameEl = document.getElementById('name');
+var passwordEl = document.getElementById('password');
+var angryTimer = null;
+
+function setMascotState(state){
+  try{
+    mascot.classList.add('peek');
+    mascot.classList.remove('state-neutral','state-shy','state-happy','state-angry');
+    mascot.classList.add('state-' + state);
+  }catch(e){}
+}
+function mascotNeutralOnFocus(){ try{ setMascotState('neutral'); }catch(e){} }
+function mascotShyOnFocus(){ try{ setMascotState('shy'); }catch(e){} }
+try{
+  emailEl.addEventListener('focus', mascotNeutralOnFocus);
+  nameEl.addEventListener('focus', mascotNeutralOnFocus);
+  passwordEl.addEventListener('focus', mascotShyOnFocus);
+}catch(e){}
+
+function triggerMascotHappy(){
+  try{
+    clearTimeout(angryTimer);
+    setMascotState('happy');
+    burstFlowers();
+  }catch(e){}
+}
+function triggerMascotAngry(){
+  try{
+    setMascotState('angry');
+    shakeCard();
+    clearTimeout(angryTimer);
+    angryTimer = setTimeout(function(){
+      try{
+        var back = (document.activeElement === passwordEl) ? 'shy' : 'neutral';
+        setMascotState(back);
+      }catch(e){}
+    }, 1700);
+  }catch(e){}
+}
+function shakeCard(){
+  try{
+    card.classList.remove('shake');
+    void card.offsetWidth;
+    card.classList.add('shake');
+  }catch(e){}
+}
+function burstFlowers(){
+  try{
+    var layer = document.getElementById('flowerLayer');
+    layer.innerHTML = '';
+    var emojis = ['🌸','✨','🎉','💐'];
+    for (var i = 0; i < 10; i++){
+      var s = document.createElement('span');
+      s.className = 'flower';
+      s.textContent = emojis[i % emojis.length];
+      var angle = (Math.PI * 2 * i / 10) + (Math.random() * 0.4 - 0.2);
+      var dist = 65 + Math.random() * 45;
+      s.style.setProperty('--tx', (Math.cos(angle) * dist) + 'px');
+      s.style.setProperty('--ty', (Math.sin(angle) * dist - 20) + 'px');
+      s.style.animationDelay = (Math.random() * 0.15) + 's';
+      layer.appendChild(s);
+    }
+  }catch(e){}
+}
+
+/* ── Loading state ── */
+function setLoading(on){
+  var btn = document.getElementById('submitBtn');
+  btn.disabled = on;
+  btn.classList.toggle('loading', on);
+  btn.querySelector('.btn-label').textContent = on ? 'Signing in…' : 'Sign In →';
+}
+
+/* ── Banner ── */
+function showBanner(msg, type){
+  var b = document.getElementById('err');
+  b.className = 'banner ' + (type || 'error');
+  b.textContent = msg;
+  b.style.display = 'block';
+}
+function hideBanner(){ document.getElementById('err').style.display = 'none'; }
+
+/* ── Reveal disambiguation field ── */
+function revealNameField(message){
+  var field = document.getElementById('fieldName');
+  var hint = document.getElementById('nameHint');
+  field.style.display = 'block';
+  hint.textContent = message || 'This email is linked to multiple accounts — enter your full name to continue.';
+  showBanner(message || 'Please enter your full name to continue.', 'info');
+  requestAnimationFrame(function(){ nameEl.removeAttribute('readonly'); nameEl.focus(); });
+}
+
+/* ── Submit ── */
+async function handleSubmit(e){
+  e.preventDefault();
+  var email = emailEl.value.trim();
+  var password = passwordEl.value;
+  var name = nameEl.value.trim();
+  var nameVisible = document.getElementById('fieldName').style.display !== 'none';
+
+  hideBanner();
+  if (!email || !password){ showBanner('Please fill all fields'); return; }
+
+  setLoading(true);
+  try{
+    var payload = { email: email, password: password };
+    if (nameVisible && name) payload.name = name;
+
+    var r = await fetch('/api/login', {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      credentials:'include', body: JSON.stringify(payload)
+    });
+    var d = await r.json();
+
+    if (d && d.needsName){
+      setLoading(false);
+      revealNameField(d.error);
+      return;
+    }
+    if (!r.ok){
+      setLoading(false);
+      showBanner(d.error || 'Login failed');
+      triggerMascotAngry();
+      return;
+    }
+
+    // Auth is via the httpOnly session cookie the server already set on this
+    // response — deliberately not also stashing the token in localStorage,
+    // which any injected script could read (defeats the httpOnly protection).
+    setLoading(false);
+    triggerMascotHappy();
+    setTimeout(function(){ window.location.replace('/app'); }, 1100);
+  }catch(err){
+    setLoading(false);
+    showBanner('Server error. Please try again.');
+    triggerMascotAngry();
+  }
+}
+</script>
+</body>
+</html>
