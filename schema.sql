@@ -140,3 +140,9 @@ CREATE TABLE IF NOT EXISTS o2d_dealer_payments (
   INDEX idx_counter (counter_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- O2D orders when O2D_SHEET_ID is not set: one row per order line, cells as a JSON
+-- array in the old sheet's column layout (A = index 0). server.js also creates it.
+CREATE TABLE IF NOT EXISTS o2d_sheet (
+  row_num INT PRIMARY KEY,
+  cells MEDIUMTEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

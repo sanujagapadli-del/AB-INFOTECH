@@ -835,7 +835,7 @@ function googleLib() {
   return google;
 }
 
-async function getSheetsClient(scopes) {
+async function getGoogleSheetsClient(scopes) {
   const google = googleLib();
   const creds = loadGoogleCreds();
   const isWrite = scopes.some(s => !s.includes('readonly'));
@@ -850,6 +850,122 @@ async function getSheetsClient(scopes) {
     _sheetsReadClient = google.sheets({ version: 'v4', auth: await auth.getClient() });
     return _sheetsReadClient;
   }
+}
+
+// ══════════════════════════════════════════════════════
+// O2D ON MYSQL (2026-11-29). Without O2D_SHEET_ID the O2D "sheet" lives in
+// MySQL: table o2d_sheet, one row per sheet row, its cells as a JSON array
+// (column A = index 0). It answers the same Google Sheets calls the O2D code
+// makes — values.get / update / batchUpdate / batchClear and spreadsheets.get
+// / batchUpdate — with RAW semantics, so every O2D rule (columns, steps, bill,
+// delivery) stays exactly as it was. With O2D_SHEET_ID set, Google Sheets is
+// used as before. Writes run in a transaction with the touched rows locked.
+// ══════════════════════════════════════════════════════
+const O2D_MYSQL_SHEET = 'mysql:o2d';
+const SHEET_MAX_ROW = 2147483647;
+function parseA1(range) {
+  const m = /^(?:'?([^'!]*)'?!)?([A-Z]+)(\d*)(?::([A-Z]+)(\d*))?$/.exec(String(range || '').trim());
+  if (!m) throw new Error('Bad sheet range: ' + range);
+  const c1 = colToIdx(m[2]), r1 = m[3] ? Number(m[3]) : 1;
+  const c2 = m[4] ? colToIdx(m[4]) : c1;
+  const r2 = m[4] ? (m[5] ? Number(m[5]) : Infinity) : r1;
+  return { c1, r1, c2, r2 };
+}
+let _o2dSheetTableOk = false;
+async function ensureO2dSheetTable() {
+  if (_o2dSheetTableOk) return;
+  await db.query(`CREATE TABLE IF NOT EXISTS o2d_sheet (
+    row_num INT PRIMARY KEY,
+    cells MEDIUMTEXT NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  _o2dSheetTableOk = true;
+}
+const sheetCell = v => (v === undefined || v === null ? '' : v);
+async function o2dSheetGet(p) {
+  await ensureO2dSheetTable();
+  const { c1, r1, c2, r2 } = parseA1(p.range);
+  const [rows] = await db.query('SELECT row_num, cells FROM o2d_sheet WHERE row_num >= ? AND row_num <= ? ORDER BY row_num',
+    [r1, Number.isFinite(r2) ? r2 : SHEET_MAX_ROW]);
+  const byRow = new Map(rows.map(r => [Number(r.row_num), JSON.parse(r.cells)]));
+  const last = rows.length ? Number(rows[rows.length - 1].row_num) : r1 - 1;
+  const out = [];
+  for (let rn = r1; rn <= Math.min(last, r2); rn++) {
+    const cells = byRow.get(rn) || [];
+    const row = [];
+    for (let c = c1; c <= c2 && c < cells.length; c++) row.push(sheetCell(cells[c]));
+    while (row.length && row[row.length - 1] === '') row.pop(); // like Google: no trailing blanks
+    out.push(row);
+  }
+  while (out.length && !out[out.length - 1].length) out.pop(); // …and no trailing blank rows
+  return { data: { range: p.range, values: out.length ? out : undefined } };
+}
+// ops: [{ range, values }] writes, [{ range, clear: true }] clears
+async function o2dSheetWrite(ops) {
+  if (!ops.length) return { data: {} };
+  await ensureO2dSheetTable();
+  const parsed = ops.map(o => ({ ...o, a: parseA1(o.range) }));
+  let lo = Infinity, hi = -Infinity;
+  parsed.forEach(o => {
+    lo = Math.min(lo, o.a.r1);
+    hi = Math.max(hi, o.clear ? o.a.r2 : o.a.r1 + Math.max(0, (o.values || []).length - 1));
+  });
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query('SELECT row_num, cells FROM o2d_sheet WHERE row_num BETWEEN ? AND ? FOR UPDATE',
+      [lo, Number.isFinite(hi) ? hi : SHEET_MAX_ROW]);
+    const map = new Map(rows.map(r => [Number(r.row_num), JSON.parse(r.cells)]));
+    const dirty = new Set();
+    for (const o of parsed) {
+      if (o.clear) {
+        for (const rn of [...map.keys()]) {
+          if (rn < o.a.r1 || rn > o.a.r2) continue;
+          const cells = map.get(rn);
+          for (let c = o.a.c1; c <= o.a.c2 && c < cells.length; c++) cells[c] = '';
+          dirty.add(rn);
+        }
+      } else {
+        (o.values || []).forEach((vals, i) => {
+          const rn = o.a.r1 + i;
+          const cells = map.get(rn) || [];
+          (vals || []).forEach((val, j) => { cells[o.a.c1 + j] = sheetCell(val); });
+          map.set(rn, cells);
+          dirty.add(rn);
+        });
+      }
+    }
+    const up = [...dirty].map(rn => [rn, JSON.stringify(Array.from(map.get(rn), sheetCell))]);
+    if (up.length) await conn.query('INSERT INTO o2d_sheet (row_num, cells) VALUES ? ON DUPLICATE KEY UPDATE cells = VALUES(cells)', [up]);
+    await conn.commit();
+  } catch (e) {
+    try { await conn.rollback(); } catch (_) { /* connection already broken */ }
+    throw e;
+  } finally { conn.release(); }
+  return { data: {} };
+}
+const bodyOf = p => (p && (p.requestBody || p.resource)) || {};
+const o2dMysqlSheets = {
+  spreadsheets: {
+    values: {
+      get: p => o2dSheetGet(p),
+      update: p => o2dSheetWrite([{ range: p.range, values: bodyOf(p).values || [] }]),
+      batchUpdate: p => o2dSheetWrite((bodyOf(p).data || []).map(d => ({ range: d.range, values: d.values || [] }))),
+      batchClear: p => o2dSheetWrite((bodyOf(p).ranges || []).map(r => ({ range: r, clear: true })))
+    },
+    // the grid never runs out of rows, so "add rows" requests have nothing to do
+    get: async () => ({ data: { sheets: [{ properties: { sheetId: 0, title: O2D_TAB, index: 0, gridProperties: { rowCount: 1000000, columnCount: 200 } } }] } }),
+    batchUpdate: async () => ({ data: {} })
+  }
+};
+// Same surface as the Google client; calls for the MySQL O2D sheet go to MySQL,
+// every other spreadsheet to Google (whose client is only built when needed).
+async function getSheetsClient(scopes) {
+  let real = null;
+  const google = async () => real || (real = await getGoogleSheetsClient(scopes));
+  const mine = p => !!p && p.spreadsheetId === O2D_MYSQL_SHEET;
+  const values = name => async (p, ...rest) => mine(p) ? o2dMysqlSheets.spreadsheets.values[name](p) : (await google()).spreadsheets.values[name](p, ...rest);
+  const sheet = name => async (p, ...rest) => mine(p) ? o2dMysqlSheets.spreadsheets[name](p) : (await google()).spreadsheets[name](p, ...rest);
+  return { spreadsheets: { values: { get: values('get'), update: values('update'), batchUpdate: values('batchUpdate'), batchClear: values('batchClear'), batchGet: values('batchGet') }, get: sheet('get'), batchUpdate: sheet('batchUpdate') } };
 }
 
 // Pre-warm Google auth on startup (reduces cold start time) — long-running
@@ -2582,7 +2698,7 @@ function fmsOpenOnly(list, stub) {
 // this sheet is now self-contained (New Order appends straight into it, no
 // other spreadsheet involved).
 const O2D_SHEET_ID = (process.env.O2D_SHEET_ID || '').trim();
-const o2dSheetId = () => needCfg(O2D_SHEET_ID, 'O2D_SHEET_ID');
+const o2dSheetId = () => O2D_SHEET_ID || O2D_MYSQL_SHEET; // no O2D_SHEET_ID → O2D lives in MySQL
 const O2D_TAB = 'Master.';
 const O2D_DATA_START_ROW = 7;
 const O2D_LAST_COL = 'BM';
@@ -2764,7 +2880,6 @@ async function getO2dOrders() {
 }
 
 async function readO2dOrdersFromSheet() {
-  if (!O2D_SHEET_ID) return []; // no O2D sheet set yet → no orders
   {
     const stepDoersMap = await getO2dStepDoersMap();
     const stepCfg = await getO2dStepCfg();
@@ -2824,8 +2939,9 @@ async function readO2dOrdersFromSheet() {
         });
         return step;
       });
-      // TATs set in the app (⚙ → Steps & Doers) decide Planned once an admin has saved them.
-      if (stepCfg.custom) {
+      // TATs set in the app (⚙ → Steps & Doers) decide Planned once an admin has saved them —
+      // always for the MySQL O2D sheet, which has no sheet formulas.
+      if (stepCfg.custom || !O2D_SHEET_ID) {
         let base = line.timestamp;
         line.steps.forEach((st, idx) => {
           const tat = stepCfg.steps[idx] && stepCfg.steps[idx].tatMin;
@@ -4251,7 +4367,6 @@ app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
       if (p.rate !== undefined && p.rate !== null && p.rate !== '' && !(Number(p.rate) >= 0)) return res.status(400).json({ error: 'Rate must be a non-negative number' });
     }
 
-    o2dSheetId(); // 503 "O2D_SHEET_ID is not set" when the O2D sheet is not configured
     const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets']);
     // One New Order at a time: the free row is found by reading the sheet, so two
     // orders saved together would otherwise both pick it.
