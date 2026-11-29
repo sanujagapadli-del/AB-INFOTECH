@@ -335,7 +335,8 @@ body #page-dashboard .overview-cards { grid-template-columns: none !important; g
 
 
 /* ── Page action bar (O2D first; reusable): primary left, tools right ── */
-.th-actions { display: flex !important; align-items: center; flex-wrap: wrap; gap: 8px !important; margin: 0 0 16px !important; justify-content: flex-start !important; }
+/* no !important on display: switchO2dView hides the bar outside FMS View (inline display:none) */
+.th-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px !important; margin: 0 0 16px !important; justify-content: flex-start !important; }
 .th-actions .th-spacer { flex: 1 1 auto; }
 .th-actions .btn svg { width: 16px; height: 16px; flex: none; }
 .btn.btn-icon { width: var(--btn-h); padding: 0 !important; justify-content: center; }

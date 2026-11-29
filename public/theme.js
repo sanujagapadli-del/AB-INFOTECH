@@ -291,12 +291,29 @@
     const done = orders.filter(o => o.closed && !o.cancelled).length;
     const value = open.reduce((a, o) => a + (Number(String(o.amount || 0).replace(/[^\d.-]/g, '')) || 0), 0);
     const cell = (label, val, sub, extra) => `<div class="th-kpi${extra || ''}"><span class="k-label">${esc(label)}</span><span class="k-value">${esc(val)}</span>${sub ? `<span class="k-sub">${esc(sub)}</span>` : ''}</div>`;
-    strip.innerHTML = cell('Total Orders', orders.length, 'All orders in the list')
-      + cell('Pending', fresh.length, newToday ? `${newToday} new today` : 'Open, not on hold', ' th-click" role="button" tabindex="0" title="Show pending orders" data-th-act="pending')
-      + cell('Overdue', late, 'Current step past its time', late > 0 ? ' alert' : '')
-      + cell('On Hold', hold, 'Stock or outstanding')
-      + cell('Completed', done, 'All steps done')
-      + cell('Open Order Value', inr(value), 'Pending + on hold');
+    const vals = [
+      [orders.length, 'All orders in the list'],
+      [fresh.length, newToday ? `${newToday} new today` : 'Open, not on hold'],
+      [late, 'Current step past its time'],
+      [hold, 'Stock or outstanding'],
+      [done, 'All steps done'],
+      [inr(value), 'Pending + on hold']
+    ];
+    if (!strip.children.length) {
+      // built once; later updates only change the numbers, so a click never lands on a replaced node
+      strip.innerHTML = cell('Total Orders', vals[0][0], vals[0][1])
+        + cell('Pending', vals[1][0], vals[1][1], ' th-click" role="button" tabindex="0" title="Show pending orders" data-th-act="pending')
+        + cell('Overdue', vals[2][0], vals[2][1])
+        + cell('On Hold', vals[3][0], vals[3][1])
+        + cell('Completed', vals[4][0], vals[4][1])
+        + cell('Open Order Value', vals[5][0], vals[5][1]);
+    }
+    [...strip.children].forEach((el, i) => {
+      const v = el.querySelector('.k-value'), sub = el.querySelector('.k-sub');
+      if (v && v.textContent !== String(vals[i][0])) v.textContent = vals[i][0];
+      if (sub && sub.textContent !== vals[i][1]) sub.textContent = vals[i][1];
+    });
+    strip.children[2].classList.toggle('alert', late > 0);
   }
 
   // ══════════════════════════════════════════════════════════
@@ -447,8 +464,26 @@
   document.addEventListener('click', e => { const k = e.target.closest && e.target.closest('.th-kpi[data-th-act]'); if (k) kpiAct(k); });
   document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.th-kpi[data-th-act]')) { e.preventDefault(); kpiAct(e.target); } });
 
+  // KPI strip only on the working views; synced the moment the view tab changes
+  // (an 800 ms poll let it pop in late after a switch).
+  function syncO2dStrip() {
+    const strip = document.getElementById('thO2dKpis');
+    if (!strip) return;
+    let v = 'fms';
+    try { v = o2dView; } catch (e) {}
+    const hide = !['fms', 'pc', 'delivery', 'pending'].includes(v);
+    if (strip.hidden !== hide) strip.hidden = hide;
+  }
+  function watchO2dTabs() {
+    const g = document.getElementById('o2dViewFms');
+    const row = g && g.closest('.tab-group');
+    if (!row) return;
+    new MutationObserver(() => { syncO2dStrip(); syncO2dSub(); }).observe(row, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
+
   function start() {
     sbGroups();
+    watchO2dTabs();
     motionStart();
     setTimeout(watchEmoji, 80);
     addHeads();
@@ -467,8 +502,7 @@
       if (!me()) return;
       sidebarSections(); syncO2dSub(); syncBell(); syncMenus();
       if (currentPage() === 'o2d-fms' || !o2dSig) paintO2dKpis();
-      const strip = document.getElementById('thO2dKpis');
-      if (strip) { let v = 'fms'; try { v = o2dView; } catch (e) {} strip.hidden = !['fms', 'pc', 'delivery', 'pending'].includes(v); }
+      syncO2dStrip();
     }, 800);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
