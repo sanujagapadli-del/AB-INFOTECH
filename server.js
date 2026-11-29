@@ -290,6 +290,31 @@ const _dbReady = db.init()
         }
       }
     } catch (e) { console.warn('  ⚠️ First-admin setup skipped:', e.message); }
+    // One time (2026-11-29): every O2D step's doer becomes "Admin" (names from the
+    // old company removed) and all admin users are assigned to every step; step 8
+    // is "Update in Stock Register". Admins change it later in ⚙ → Steps & Doers.
+    try {
+      const done = await getAppSetting('o2d_doers_admin_v1');
+      if (!done) {
+        const raw = await getAppSetting(O2D_STEP_CFG_KEY);
+        if (raw) {
+          const cfg = JSON.parse(raw);
+          Object.keys(cfg).forEach(n => {
+            cfg[n].doer = 'Admin';
+            if (cfg[n].label === 'In/ Out Entry') cfg[n].label = 'Update in Stock Register';
+          });
+          await setAppSetting(O2D_STEP_CFG_KEY, JSON.stringify(cfg));
+        }
+        const [admins] = await db.query("SELECT id FROM users WHERE role='admin' AND (is_active IS NULL OR is_active=1)");
+        await ensureO2dStepDoersTable();
+        await db.query('DELETE FROM o2d_step_doers');
+        const rows = [];
+        O2D_STEPS.forEach(sd => admins.forEach(a => rows.push([sd.n, a.id])));
+        if (rows.length) await db.query('INSERT INTO o2d_step_doers (step_n, user_id) VALUES ?', [rows]);
+        await setAppSetting('o2d_doers_admin_v1', new Date().toISOString());
+        console.log(`  👤 O2D step doers set to Admin (${admins.length} admin user(s) on every step)`);
+      }
+    } catch (e) { console.warn('  ⚠️ O2D doer reset skipped:', e.message); }
     // Migration: set is_active=1 for users where it is null/empty (added after initial deploy)
     try {
       const [rows] = await db.query('SELECT id, is_active FROM users');
@@ -2782,11 +2807,11 @@ const O2D_LAST_COL = 'BM';
 
 // doer + tat (the "Who"/"When" rows in Master.'s own header, rows 3 & 5)
 const O2D_STEPS = [
-  { n: 1, label: 'Accounts is ok or not', doer: 'Accountant', tat: '10 min', planned: 'T', actual: 'U', status: 'V',
+  { n: 1, label: 'Accounts is ok or not', doer: 'Admin', tat: '10 min', planned: 'T', actual: 'U', status: 'V',
     extra: [ { key: 'reason', col: 'W', label: 'Reason' } ] },
-  { n: 2, label: 'Good Check', doer: 'Niranjan (Warehouse Manager)', tat: '10 min', planned: 'X', actual: 'Y', status: 'Z', timeDelay: 'AA', extra: [] },
-  { n: 3, label: 'Call Made By CRM When Add More Order', doer: 'Kavita', tat: '10 min', planned: 'AB', actual: 'AC', status: 'AD', timeDelay: 'AE', extra: [] },
-  { n: 4, label: 'Make Bill', doer: 'Accountant', tat: '10 min', planned: 'AF', actual: 'AG', status: 'AH', timeDelay: 'AI',
+  { n: 2, label: 'Good Check', doer: 'Admin', tat: '10 min', planned: 'X', actual: 'Y', status: 'Z', timeDelay: 'AA', extra: [] },
+  { n: 3, label: 'Call Made By CRM When Add More Order', doer: 'Admin', tat: '10 min', planned: 'AB', actual: 'AC', status: 'AD', timeDelay: 'AE', extra: [] },
+  { n: 4, label: 'Make Bill', doer: 'Admin', tat: '10 min', planned: 'AF', actual: 'AG', status: 'AH', timeDelay: 'AI',
     // Bill detail columns live far from this step's own Planned/Actual/Status
     // block, at the very end of the sheet (BJ:BM) — everything else here
     // reads BJ/BK for display already; this is what actually WRITES them.
@@ -2796,16 +2821,16 @@ const O2D_STEPS = [
       { key: 'photoLink', col: 'BL', label: 'Invoice Photo' },
       { key: 'billDate', col: 'BM', label: 'Bill Date', isDate: true }
     ] },
-  { n: 5, label: 'Goods Takeout and Photo', doer: 'Niranjan (Warehouse Manager)', tat: '30 min', planned: 'AJ', actual: 'AK', status: 'AL', timeDelay: 'AO',
+  { n: 5, label: 'Goods Takeout and Photo', doer: 'Admin', tat: '30 min', planned: 'AJ', actual: 'AK', status: 'AL', timeDelay: 'AO',
     extra: [
       { key: 'doerName', col: 'AM', label: 'Doer Name' },
       { key: 'photo', col: 'AN', label: 'Photo (link)' }
     ] },
-  { n: 6, label: 'Check physical stock with bill', doer: 'Aziz', tat: '10 min', planned: 'AP', actual: 'AQ', status: 'AR', timeDelay: 'AT',
+  { n: 6, label: 'Check physical stock with bill', doer: 'Admin', tat: '10 min', planned: 'AP', actual: 'AQ', status: 'AR', timeDelay: 'AT',
     extra: [ { key: 'doerName', col: 'AS', label: 'Doer Name' } ] },
-  { n: 7, label: 'Arrange Loader', doer: 'Kavita', tat: '10 min', planned: 'AU', actual: 'AV', status: 'AW', timeDelay: 'AX', extra: [] },
-  { n: 8, label: 'In/ Out Entry', doer: 'Priyanka (SCCRR)', tat: '10 min', planned: 'AY', actual: 'AZ', status: 'BA', timeDelay: 'BB', extra: [] },
-  { n: 9, label: 'Load Goods', doer: 'Niranjan (Warehouse Manager)', tat: '30 min', planned: 'BC', actual: 'BD', status: 'BE', timeDelay: 'BG',
+  { n: 7, label: 'Arrange Loader', doer: 'Admin', tat: '10 min', planned: 'AU', actual: 'AV', status: 'AW', timeDelay: 'AX', extra: [] },
+  { n: 8, label: 'Update in Stock Register', doer: 'Admin', tat: '10 min', planned: 'AY', actual: 'AZ', status: 'BA', timeDelay: 'BB', extra: [] },
+  { n: 9, label: 'Load Goods', doer: 'Admin', tat: '30 min', planned: 'BC', actual: 'BD', status: 'BE', timeDelay: 'BG',
     extra: [
       { key: 'loaderName', col: 'BF', label: 'Doer Name' },
       { key: 'deliveryBy', col: 'BI', label: 'Delivery By' }
@@ -4857,36 +4882,7 @@ app.put('/api/o2d-fms/order/:orderNo/step/:stepNum', requireAuth, async (req, re
     // reasoning as the new-order team-group alert above — the bill is
     // already saved by this point, so a slow/rate-limited WhatsApp gateway
     // must never turn this into an HTTP 504 on the step submit itself.
-    // `whatsappSent` means "an attempt was started"; a real send failure is
-    // only logged server-side now.
-    let whatsappSent = false, whatsappSkippedReason = null;
-    if (stepNum === 4 && req.body.photoLink && counterName) {
-      try {
-        const [dealerRows] = await withDealerTables(() => db.query('SELECT phone FROM o2d_dealers WHERE counter_name = ?', [counterName]));
-        const phone = dealerRows[0] && dealerRows[0].phone;
-        if (phone) {
-          // Client's English format (2026-10-07); the bill itself rides along as the attached PDF.
-          const text = `Dear Customer,\n\nYour order *${orderNo}* has been successfully processed and is now ready for dispatch.\n\n` +
-            `Your bill has also been generated successfully.\n\nOrder No.: ${orderNo}\nBill No.: ${req.body.billNo || '—'}\n\n` +
-            `View / Download Bill: 📄 attached\n\n` +
-            `Your order will be dispatched shortly. We will share the dispatch and delivery details once the order is shipped.\n\n` +
-            (SFMS_GOOGLE_REVIEW_URL ? `⭐ We value your feedback!\nPlease take a moment to rate our service and share your experience on Google.\n\n` +
-            `👉 Rate Us on Google : ${SFMS_GOOGLE_REVIEW_URL}\n\n` : '') + `Thank you for choosing *AB INFOTECH*`;
-          // Invoice goes as a PDF document attachment only — no link in the
-          // text (client, 2026-10-03). The Make Bill upload converts a photo
-          // to PDF in the browser; an older non-PDF upload still goes as an image.
-          const isPdf = /\.pdf$/i.test(req.body.photoFileName || '') || /\.pdf(\?|$)/i.test(req.body.photoLink) || req.body.photoIsPdf === true;
-          sendWhatsAppInBackground(phone, text,
-            whatsappMediaFor(req.body.photoLink, isPdf ? `Invoice-${orderNo}.pdf` : `Invoice-${orderNo}.jpg`),
-            `invoice ${orderNo}`);
-          whatsappSent = true;
-        } else {
-          whatsappSkippedReason = 'Dealer phone number not set — add it from the Dealers tab to enable WhatsApp bill alerts.';
-        }
-      } catch (e) { whatsappSkippedReason = e.message; }
-    }
-
-    res.json({ success: true, rowsUpdated, whatsappSent, whatsappSkippedReason });
+    res.json({ success: true, rowsUpdated });
   } catch (err) {
     if (err.code === 403) return res.status(400).json({ error: 'Access denied — please share the sheet with the service account.' });
     sendServerError(res, err);

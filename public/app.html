@@ -6575,34 +6575,33 @@ function btnLoading(btn, label) {
 // lists — just mark-done + a couple of steps with extra fields.
 // ══════════════════════════════════════════════════════
 const O2D_STEP_DEFS = [
-  { n: 1, label: 'Accounts is ok or not', doer: 'Accountant', tat: '10 min', statusOptions: ['Yes', 'No'], extraFields: [
+  { n: 1, label: 'Accounts is ok or not', doer: 'Admin', tat: '10 min', statusOptions: ['Yes', 'No'], extraFields: [
       { key: 'reason', label: 'Reason (if not ok)' }
     ] },
-  { n: 2, label: 'Good Check', doer: 'Niranjan (Warehouse Manager)', tat: '10 min', extraFields: [], perItemStatus: true },
-  { n: 3, label: 'Call Made By CRM When Add More Order', doer: 'Kavita', tat: '10 min', extraFields: [], allowAddOrder: true },
-  { n: 4, label: 'Make Bill', doer: 'Accountant', tat: '10 min', extraFields: [
+  { n: 2, label: 'Good Check', doer: 'Admin', tat: '10 min', extraFields: [], perItemStatus: true },
+  { n: 3, label: 'Call Made By CRM When Add More Order', doer: 'Admin', tat: '10 min', extraFields: [], allowAddOrder: true },
+  { n: 4, label: 'Make Bill', doer: 'Admin', tat: '10 min', extraFields: [
       { key: 'billNo', label: 'Bill No' },
       { key: 'billAmount', label: 'Bill Amount', type: 'number' },
       { key: 'photoLink', label: 'Invoice', type: 'photo', required: true },
       { key: 'billDate', label: 'Bill Date', type: 'date' }
     ] },
-  { n: 5, label: 'Goods Takeout and Photo', doer: 'Niranjan (Warehouse Manager)', tat: '30 min', extraFields: [
+  { n: 5, label: 'Goods Takeout and Photo', doer: 'Admin', tat: '30 min', extraFields: [
       { key: 'doerName', label: 'Doer Name', type: 'doerSelect' },
       { key: 'photo', label: 'Photo', type: 'photo', required: true }
     ] },
-  { n: 6, label: 'Check physical stock with bill', doer: 'Aziz', tat: '10 min', extraFields: [
+  { n: 6, label: 'Check physical stock with bill', doer: 'Admin', tat: '10 min', extraFields: [
       { key: 'doerName', label: 'Doer Name', type: 'doerSelect' }
     ] },
-  { n: 7, label: 'Arrange Loader', doer: 'Kavita', tat: '10 min', extraFields: [] },
-  { n: 8, label: 'In/ Out Entry', doer: 'Priyanka (SCCRR)', tat: '10 min', extraFields: [] },
-  { n: 9, label: 'Load Goods', doer: 'Niranjan (Warehouse Manager)', tat: '30 min', extraFields: [
+  { n: 7, label: 'Arrange Loader', doer: 'Admin', tat: '10 min', extraFields: [] },
+  { n: 8, label: 'Update in Stock Register', doer: 'Admin', tat: '10 min', extraFields: [] },
+  { n: 9, label: 'Load Goods', doer: 'Admin', tat: '30 min', extraFields: [
       { key: 'loaderName', label: 'Doer Name', type: 'doerSelect' },
       { key: 'deliveryBy', label: 'Delivery By' }
     ] }
 ];
-const O2D_DOER_OPTIONS = ['Rizwan', 'Govind'];
-const O2D_FIELD_LABEL_STYLE = "font-size:11px;font-weight:700;color:var(--gray-400);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px";
-const O2D_INPUT_STYLE = "width:100%;padding:10px 12px;border:1.5px solid var(--border-base);border-radius:var(--radius-sm);font-size:13px;box-sizing:border-box;margin-bottom:10px;font-family:'Inter',sans-serif";
+const O2D_FIELD_LABEL_STYLE = "font-size:12.5px;font-weight:500;color:#334155;margin-bottom:6px";
+const O2D_INPUT_STYLE = "width:100%;height:38px;padding:0 12px;border:1px solid #D9DFEC;border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:14px;font-family:'Inter',sans-serif;background:#fff";
 
 let o2dData = [];
 let o2dView = 'fms';
@@ -8829,28 +8828,15 @@ function renderO2dField(f, orderNo) {
     // short camera-only spell). The Make Bill invoice can also be a PDF.
     const isDoc = f.key === 'photoLink';
     return `<div style="${O2D_FIELD_LABEL_STYLE}">${f.label}${reqMark}</div>
-      <input type="file" accept="${isDoc ? 'image/*,.pdf,application/pdf' : 'image/*'}" id="${id}_file" onchange="onO2dPhotoSelected('${jsArg(orderNo)}','${jsArg(f.key)}',event)" style="${O2D_INPUT_STYLE}"/>
+      <input type="file" accept="${isDoc ? 'image/*,.pdf,application/pdf' : 'image/*'}" id="${id}_file" onchange="onO2dPhotoSelected('${jsArg(orderNo)}','${jsArg(f.key)}',event)" class="na-file"/>
       <input type="hidden" id="${id}"/>
       <div id="${id}_status" style="font-size:11px;color:var(--gray-500);margin-top:-6px;margin-bottom:10px"></div>`;
   }
   if (f.type === 'doerSelect') {
-    const optionsHtml = O2D_DOER_OPTIONS.map(n => `<option>${n}</option>`).join('');
     return `<div style="${O2D_FIELD_LABEL_STYLE}">${f.label}${reqMark}</div>
-      <select id="${id}" onchange="onO2dDoerSelectChange('${jsArg(orderNo)}','${jsArg(f.key)}')" style="${O2D_INPUT_STYLE};background:var(--surface)">
-        <option value="">-- Select --</option>
-        ${optionsHtml}
-        <option value="__other__">+ Add Other</option>
-      </select>
-      <input type="text" id="${id}_other" placeholder="Enter name" style="display:none;${O2D_INPUT_STYLE}"/>`;
+      <input type="text" id="${id}" maxlength="120" value="${esc((ME && ME.name) || '')}" placeholder="Name of the person who did it" style="${O2D_INPUT_STYLE}"/>`;
   }
   return `<div style="${O2D_FIELD_LABEL_STYLE}">${f.label}${reqMark}</div><input type="${f.type || 'text'}" id="${id}" placeholder="${f.label}" style="${O2D_INPUT_STYLE}"/>`;
-}
-function onO2dDoerSelectChange(orderNo, key) {
-  const sel = document.getElementById(`o2dExtra_${orderNo}_${key}`);
-  const other = document.getElementById(`o2dExtra_${orderNo}_${key}_other`);
-  const isOther = sel.value === '__other__';
-  other.style.display = isOther ? 'block' : 'none';
-  if (isOther) other.focus(); else other.value = '';
 }
 // In-flight uploads per `${orderNo}|${key}` — Mark Done waits for these
 // instead of failing "Photo is required" while the upload is still running
@@ -8967,10 +8953,6 @@ async function _o2dUploadFile(orderNo, key, file) {
 function readO2dField(f, orderNo) {
   const el = document.getElementById(`o2dExtra_${orderNo}_${f.key}`);
   if (!el) return '';
-  if (f.type === 'doerSelect' && el.value === '__other__') {
-    const other = document.getElementById(`o2dExtra_${orderNo}_${f.key}_other`);
-    return other ? other.value.trim() : '';
-  }
   return el.value.trim();
 }
 
@@ -9110,8 +9092,6 @@ async function advanceO2dStep(orderNo, step) {
     o.closed = cancelled || currentStep === o.steps.length;
   }
   showToast('✅ Step recorded!');
-  if (res.whatsappSent) showToast('📲 WhatsApp bill alert sent to the dealer');
-  else if (res.whatsappSkippedReason) showToast(res.whatsappSkippedReason, 'error');
   closeModal('o2dDetailModal');
   refreshO2dAfterAction();
 }
@@ -9356,11 +9336,17 @@ function renderO2dDetailBody(o, hideProgress) {
   } else if (nextStepDef) {
     const extraInputsHtml = nextStepDef.extraFields.map(f => renderO2dField(f, o.orderNo)).join('');
     actionHtml = `
-      <div style="border:1.5px solid var(--color-purple-border);background:var(--color-purple-bg);border-radius:14px;padding:18px;margin-bottom:16px">
-        <div style="font-size:11px;font-weight:700;color:var(--color-purple-text);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Next Action — whole order</div>
-        <div style="font-weight:700;font-size:16px;margin-bottom:4px;color:var(--gray-800)">${esc(nextStepDef.label)}</div>
-        <div style="font-size:12px;color:var(--gray-400);margin-bottom:12px">Doer: ${esc(stepDoerLabel(nextStepDef))} · TAT: ${esc(nextStepDef.tat || '—')}</div>
-        ${o.currentStep > 0 ? fmsReachedRow(fmsReachedAt(o.steps, o.currentStep, o.timestamp)).replace('margin-top:2px', 'margin:-6px 0 12px') : ''}
+      <div class="na-card">
+        <div class="na-head">
+          <div class="na-kicker">Next step · ${nextStepDef.n} of ${O2D_STEP_DEFS.length}</div>
+          <div class="na-title">${esc(nextStepDef.label)}</div>
+          <div class="na-meta">
+            <span class="na-chip"><b>Doer</b> ${esc(stepDoerLabel(nextStepDef))}</span>
+            <span class="na-chip"><b>TAT</b> ${esc(nextStepDef.tat || '—')}</span>
+            ${o.currentStep > 0 && fmsReachedAt(o.steps, o.currentStep, o.timestamp) ? `<span class="na-chip"><b>Reached</b> ${esc(fmtDateDMY(fmsReachedAt(o.steps, o.currentStep, o.timestamp), true))}</span>` : ''}
+          </div>
+        </div>
+        <div class="na-body">
         ${showItemsInAction ? `
         <div style="${O2D_FIELD_LABEL_STYLE}">Items (${(o.products||[]).length}) — pick Available/Not Available per item</div>
         <div style="margin-bottom:14px;background:var(--surface);border-radius:10px;padding:2px 10px">${productsActionListHtml || '—'}</div>` : ''}
@@ -9373,9 +9359,10 @@ function renderO2dDetailBody(o, hideProgress) {
         ${nextStepDef.n === 4 ? o2dItemEditorHtml(o) : ''}
         ${extraInputsHtml}
         ${nextStepDef.n === 5 ? o2dVideosHtml(o, true) : ''}
-        <button id="o2dMarkDoneBtn_${o.orderNo}" onclick="advanceO2dStep('${jsArg(o.orderNo)}',${nextStepDef.n})" class="btn btn-green" style="width:100%;justify-content:center;padding:13px;font-size:15px">Mark Done</button>
+        </div>
+        <button id="o2dMarkDoneBtn_${o.orderNo}" onclick="advanceO2dStep('${jsArg(o.orderNo)}',${nextStepDef.n})" class="btn btn-green na-done">Mark Done</button>
         ${nextStepDef.allowAddOrder ? `
-        <div style="border-top:1px dashed var(--color-purple-border);margin-top:14px;padding-top:14px">
+        <div style="border-top:1px solid #EEF1F6;padding:14px 18px 18px">
           <button type="button" onclick="toggleO2dAddOrder('${jsArg(o.orderNo)}')" class="btn btn-outline btn-sm" id="o2dAddOrderToggleBtn_${o.orderNo}">+ Add Order</button>
           <div id="o2dAddOrderSection_${o.orderNo}" style="display:none;margin-top:12px">
             <div id="o2dAddOrderRows_${o.orderNo}"></div>
