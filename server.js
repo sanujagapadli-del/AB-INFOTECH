@@ -218,7 +218,7 @@ const cookieParser = require('cookie-parser');
 app.use(cookieParser());
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ extended: true, limit: '100mb' }));
-app.use(express.static(path.join(__dirname, 'public'), { setHeaders: r => r.setHeader('Cache-Control', CDN_CACHE) }));
+app.use(express.static(path.join(__dirname, 'public'), { index: false, setHeaders: r => r.setHeader('Cache-Control', CDN_CACHE) })); // '/' and '/app' are served below, with versioned asset links
 
 // ══════════════════════════════════════════════════════
 // LIGHTWEIGHT RATE LIMITING — in-memory per-process sliding window, used on
@@ -709,10 +709,16 @@ function getTable(type) {
 // still debuggable) but never forwards internal exception text (SQL
 // fragments, column names, driver-specific messages) to the client, unlike
 // a raw `sendServerError(res, err)`.
+const DB_DOWN_CODES = new Set(['ER_ACCESS_DENIED_ERROR', 'ER_DBACCESS_DENIED_ERROR', 'ER_BAD_DB_ERROR', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH', 'PROTOCOL_CONNECTION_LOST']);
 function sendServerError(res, err) {
   const rq = res.req || {};
-  if (err && err.code === 'NO_DB') return res.status(503).json({ error: 'Database abhi set nahi hai — admin se DB setup karwayein.' });
+  if (err && err.code === 'NO_DB') return res.status(503).json({ error: 'Database is not set up yet — please ask the admin to set up the database.' });
   if (err && err.code === 'NOT_CONFIGURED') return res.status(503).json({ error: err.message });
+  // Database unreachable / wrong credentials: say so instead of a generic error (details stay in the log).
+  if (err && DB_DOWN_CODES.has(err.code)) {
+    console.error(`[503] ${rq.method || ''} ${rq.originalUrl || rq.url || ''} database unreachable:`, err.code, err.message);
+    return res.status(503).json({ error: 'Cannot connect to the database — please check the database settings (DB_HOST / DB_USER / DB_PASSWORD).' });
+  }
   console.error(`[500] ${rq.method || ''} ${rq.originalUrl || rq.url || ''} user=${rq.session ? rq.session.userId : '-'}`, err);
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
 }
@@ -867,7 +873,7 @@ if (!process.env.VERCEL && _hasGoogleCreds) (async () => {
 const SFMS_PHOTOS_DRIVE_ID = (process.env.DRIVE_FOLDER_ID || '').trim(); // Shared Drive / folder for uploads
 // Google sheets / files of this company — all from env (blank = feature off).
 function needCfg(value, name) {
-  if (!value) throw Object.assign(new Error(`${name} set nahi hai — hosting ke environment variables mein ${name} daalein`), { code: 'NOT_CONFIGURED' });
+  if (!value) throw Object.assign(new Error(`${name} is not set — add ${name} to the hosting environment variables`), { code: 'NOT_CONFIGURED' });
   return value;
 }
 let _driveClient = null;
@@ -970,8 +976,8 @@ app.post('/api/upload-photo', requireAuth, async (req, res) => {
     const { image, filename } = req.body;
     if (!image) return res.status(400).json({ error: 'image is required' });
     const mime = (/^data:([^;,]+);base64,/.exec(String(image)) || [])[1];
-    if (!mime) return res.status(400).json({ error: 'File read nahi hui — dobara chunein' });
-    if (ACTIVE_CONTENT_MIME.test(mime) || /\.(html?|svg|js|xml|xhtml)$/i.test(String(filename || ''))) return res.status(400).json({ error: 'Ye file type allowed nahi hai — photo ya PDF bhejein' });
+    if (!mime) return res.status(400).json({ error: 'Could not read the file — please select it again' });
+    if (ACTIVE_CONTENT_MIME.test(mime) || /\.(html?|svg|js|xml|xhtml)$/i.test(String(filename || ''))) return res.status(400).json({ error: 'This file type is not allowed — please upload a photo or PDF' });
     const link = await uploadPhotoToDrive(image, filename || `upload-${Date.now()}.jpg`, { public: true });
     res.json({ success: true, url: link });
   } catch (err) {
@@ -1620,7 +1626,7 @@ app.post('/api/tasks', requireAuth, async (req, res) => {
     if ((type||'checklist') !== 'delegation' && targets.length > 1) return res.status(400).json({ error: 'A checklist task has one doer' });
     const targetUser = targets[0];
     if ((type||'checklist') === 'delegation') {
-      if (!(await hasPageGrant(req, 'delegate'))) return res.status(403).json({ error: 'Aapke paas task delegate karne ka access nahi hai' });
+      if (!(await hasPageGrant(req, 'delegate'))) return res.status(403).json({ error: 'You do not have access to delegate tasks' });
       // Approver: if approverEmail is provided look up that user, otherwise use logged-in user
       let assignedBy = req.session.userId;
       if (approverEmail) {
@@ -1911,9 +1917,9 @@ app.delete('/api/holidays/:id', requireAuth, requireAdmin, async (req, res) => {
 function dayOffRange(q) {
   const ok = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
   const userId = parseInt(q.userId, 10), from = q.from, to = ok(q.to) ? q.to : q.from;
-  if (!(userId > 0) || !ok(from)) return { error: 'Employee aur tareekh chunein' };
-  if (from > to) return { error: 'From date To se pehle honi chahiye' };
-  if ((new Date(to) - new Date(from)) / 86400000 > 62) return { error: 'Ek baar me 2 mahine tak ki tareekh' };
+  if (!(userId > 0) || !ok(from)) return { error: 'Select an employee and a date' };
+  if (from > to) return { error: 'From date must be before To date' };
+  if ((new Date(to) - new Date(from)) / 86400000 > 62) return { error: 'Date range can be at most 2 months at a time' };
   return { userId, from, to };
 }
 app.get('/api/tasks/day-off-count', requireAuth, requireChecklistManager, async (req, res) => {
@@ -2309,7 +2315,7 @@ app.put('/api/profile', requireAuth, async (req, res) => {
       await db.query('UPDATE users SET name=?,email=?,notification_email=?,phone=? WHERE id=?', [name,email,notification_email||'',phone||null,uid]);
     }
     if (profileImage !== undefined) {
-      if (profileImage && !PROFILE_IMAGE_RE.test(profileImage)) return res.status(400).json({ error: 'Profile photo JPG / PNG / WebP honi chahiye' });
+      if (profileImage && !PROFILE_IMAGE_RE.test(profileImage)) return res.status(400).json({ error: 'Profile photo must be JPG / PNG / WebP' });
       await db.query('UPDATE users SET profile_image=? WHERE id=?', [profileImage||null, uid]);
     }
     req.session.name = name;
@@ -2322,7 +2328,7 @@ app.put('/api/profile', requireAuth, async (req, res) => {
 const PROFILE_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=\s]+$/;
 app.post('/api/profile/image', requireAuth, async (req, res) => {
   try {
-    if (req.body.image && !PROFILE_IMAGE_RE.test(req.body.image)) return res.status(400).json({ error: 'Profile photo JPG / PNG / WebP honi chahiye' });
+    if (req.body.image && !PROFILE_IMAGE_RE.test(req.body.image)) return res.status(400).json({ error: 'Profile photo must be JPG / PNG / WebP' });
     await db.query('UPDATE users SET profile_image=? WHERE id=?', [req.body.image||null, req.session.userId]);
     res.json({ success: true });
   } catch (err) { sendServerError(res, err); }
@@ -3248,15 +3254,15 @@ async function getDealerAliasMap() {
 }
 app.put('/api/o2d-fms/dealers/:name/rename', requireAuth, async (req, res) => {
   try {
-    if (!canEditDealers(req)) return res.status(403).json({ error: 'Dealer ka naam sirf Admin badal sakta hai' });
+    if (!canEditDealers(req)) return res.status(403).json({ error: 'Only Admin can change a dealer name' });
     const oldName = String(req.params.name || '').trim();
     const newName = String((req.body || {}).newName || '').trim().slice(0, 255);
-    if (!oldName || !newName) return res.status(400).json({ error: 'Naya naam likhein' });
+    if (!oldName || !newName) return res.status(400).json({ error: 'Enter the new name' });
     if (oldName === newName) return res.json({ success: true });
     await db.query(`CREATE TABLE IF NOT EXISTS o2d_dealer_aliases (alias_key VARCHAR(191) PRIMARY KEY, counter_name VARCHAR(255) NOT NULL,
       created_by INT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
     const [[clash]] = await withDealerTables(() => db.query('SELECT counter_name FROM o2d_dealers WHERE LOWER(counter_name)=LOWER(?) AND LOWER(counter_name)<>LOWER(?)', [newName, oldName]));
-    if (clash) return res.status(400).json({ error: `"${clash.counter_name}" naam ka dealer pehle se hai` });
+    if (clash) return res.status(400).json({ error: `A dealer named "${clash.counter_name}" already exists` });
     // One transaction: a failure half-way must not leave the dealer renamed
     // in some tables and not others.
     await withTx(async conn => {
@@ -3456,7 +3462,7 @@ async function dealerWithPhone(phone, except) {
        AND hidden_at IS NULL AND LOWER(TRIM(counter_name))<>? LIMIT 1`, [last10, last10, String(except || '').trim().toLowerCase()]));
   return rows[0] ? rows[0].counter_name : null;
 }
-const dupPhoneMsg = (phone, other) => `Ye mobile (${phone}) pehle se dealer "${other}" ka hai — naya dealer mat banao, wahi dealer use karo (galat ho to pehle uska number sudharo)`;
+const dupPhoneMsg = (phone, other) => `This mobile (${phone}) already belongs to dealer "${other}" — do not create a new dealer, use that one (if it is wrong, correct that dealer's number first)`;
 app.post('/api/o2d-fms/dealers', requireAuth, async (req, res) => {
   try {
     if (!(await canAccessDealers(req))) return res.status(403).json({ error: 'You do not have access to Dealers' });
@@ -3482,7 +3488,7 @@ app.put('/api/o2d-fms/dealers/:name', requireAuth, async (req, res) => {
     }
     if (creditDays !== undefined) {
       const cd = creditDays === '' || creditDays === null ? null : Number(creditDays);
-      if (cd !== null && !(Number.isInteger(cd) && cd >= 0 && cd <= 365)) return res.status(400).json({ error: 'Credit days 0 se 365 ke beech likhein' });
+      if (cd !== null && !(Number.isInteger(cd) && cd >= 0 && cd <= 365)) return res.status(400).json({ error: 'Credit days must be between 0 and 365' });
       await withDealerTables(async () => { await ensureDealerDetailCols(); await db.query('INSERT INTO o2d_dealers (counter_name, credit_days) VALUES (?,?) ON DUPLICATE KEY UPDATE credit_days=VALUES(credit_days)', [name, cd]); });
       if (creditLimit === undefined && city === undefined && phone === undefined) return res.json({ success: true });
     }
@@ -3503,12 +3509,12 @@ app.put('/api/o2d-fms/dealers/:name', requireAuth, async (req, res) => {
 app.put('/api/o2d-fms/dealers/:name/details', requireAuth, async (req, res) => {
   try {
     // Client, 2026-10-16: only Admin edits a dealer's details; 2026-11-20: or the 'dealers-edit' Access tick (CRM).
-    if (!canEditDealers(req) && !(await hasPageGrant(req, 'dealers-edit'))) return res.status(403).json({ error: 'Dealer details sirf Admin (ya Users → Access me "Dealer details edit" wala) badal sakta hai' });
+    if (!canEditDealers(req) && !(await hasPageGrant(req, 'dealers-edit'))) return res.status(403).json({ error: 'Only Admin (or a user with "Dealer details edit" in Users → Access) can change dealer details' });
     const name = req.params.name.trim();
     const b = req.body || {};
     const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n) || null;
     const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : null;
-    for (const k of ['dob', 'anniversary']) if (b[k] && !ymd(b[k])) return res.status(400).json({ error: 'Date galat hai' });
+    for (const k of ['dob', 'anniversary']) if (b[k] && !ymd(b[k])) return res.status(400).json({ error: 'Invalid date' });
     // Several owners (client video 2026-11-19) — owner #1 also goes to the old owner_name / dob / anniversary columns.
     let owners = null;
     if (Array.isArray(b.owners)) {
@@ -3516,15 +3522,15 @@ app.put('/api/o2d-fms/dealers/:name/details', requireAuth, async (req, res) => {
       for (const o of b.owners.slice(0, 4)) {
         if (!o) continue;
         const ow = { name: str(o.name, 120) || '', relation: str(o.relation, 60) || '', dob: o.dob || '', anniversary: o.anniversary || '' };
-        if ((ow.dob && !ymd(ow.dob)) || (ow.anniversary && !ymd(ow.anniversary))) return res.status(400).json({ error: `Date galat hai${ow.name ? ' — ' + ow.name : ''}` });
-        if (!ow.name && (ow.relation || ow.dob || ow.anniversary)) return res.status(400).json({ error: 'Har malik ka naam likhein' });
+        if ((ow.dob && !ymd(ow.dob)) || (ow.anniversary && !ymd(ow.anniversary))) return res.status(400).json({ error: `Invalid date${ow.name ? ' — ' + ow.name : ''}` });
+        if (!ow.name && (ow.relation || ow.dob || ow.anniversary)) return res.status(400).json({ error: 'Enter a name for each owner' });
         if (ow.name) owners.push(ow);
       }
       const o1 = owners[0] || {};
       b.ownerName = o1.name || ''; b.dob = o1.dob || ''; b.anniversary = o1.anniversary || '';
     }
     const phone = str(b.phone, 50), alt = str(b.altPhone, 50);
-    for (const p of [phone, alt]) if (p && !sfmsNormalizeMobile(p)) return res.status(400).json({ error: `Mobile number galat lag raha hai: ${p}` });
+    for (const p of [phone, alt]) if (p && !sfmsNormalizeMobile(p)) return res.status(400).json({ error: `Mobile number looks invalid: ${p}` });
     // Only a number that changed is checked — old duplicates (same phone under spelling variants) can still save their details.
     const [[cur]] = await withDealerTables(() => db.query('SELECT phone, alt_phone FROM o2d_dealers WHERE counter_name=?', [name]));
     const ten = v => String(v || '').replace(/\D/g, '').slice(-10);
@@ -3568,9 +3574,9 @@ app.post('/api/o2d-fms/dealers/:name/kyc', requireAuth, async (req, res) => {
 // onboarding, so the row is only hidden (hidden_at); a new O2D order after that shows him again.
 app.delete('/api/o2d-fms/dealers/:name', requireAuth, async (req, res) => {
   try {
-    if (!canEditDealers(req)) return res.status(403).json({ error: 'Dealer sirf Admin hata sakta hai' });
+    if (!canEditDealers(req)) return res.status(403).json({ error: 'Only Admin can delete a dealer' });
     const name = req.params.name.trim();
-    if (!name) return res.status(400).json({ error: 'Naam missing' });
+    if (!name) return res.status(400).json({ error: 'Name is missing' });
     await withDealerTables(() => db.query('INSERT INTO o2d_dealers (counter_name, hidden_at, hidden_by) VALUES (?,NOW(),?) ON DUPLICATE KEY UPDATE hidden_at=NOW(), hidden_by=VALUES(hidden_by)', [name, req.session.userId]));
     console.log(`dealer "${name}" hidden by user ${req.session.userId}`);
     res.json({ success: true });
@@ -3585,7 +3591,7 @@ app.post('/api/o2d-fms/dealers/:name/bilty', requireAuth, async (req, res) => {
     const name = req.params.name.trim();
     const { image } = req.body || {};
     const transport = String((req.body || {}).transport || '').trim().slice(0, 255) || null;
-    if (!image && !transport) return res.status(400).json({ error: 'Bilty ki photo ya transport ka naam daalo' });
+    if (!image && !transport) return res.status(400).json({ error: 'Add a bilty photo or the transport name' });
     const link = image ? await uploadPhotoToDrive(image, `${name}-bilty-${Date.now()}.jpg`) : null;
     await withDealerTables(() => db.query(
       `INSERT INTO o2d_dealers (counter_name, bilty_url, bilty_transport, bilty_updated_at) VALUES (?,?,?,NOW())
@@ -3746,7 +3752,7 @@ async function tallyOldPeriodReject(tab, batch) {
   let newest = 0;
   rows.forEach(r => { const d = parseAnyDate(JSON.parse(r.data)[TALLY_DATE_COL[tab]]); if (d && d.getTime() > newest) newest = d.getTime(); });
   if (!newest || Date.now() - newest <= 45 * 86400000) return '';
-  return `Tally mein purane saal ka data khula hai (sabse naya ${toIsoDate(new Date(newest))}) — Tally mein current year (1-Apr se aaj tak) kholo`;
+  return `Tally has an old year's data open (latest ${toIsoDate(new Date(newest))}) — open the current year (1-Apr to today) in Tally`;
 }
 // One part of a tab: { tab, batch, part, parts, offset, rows } — rows are arrays, row 0 of part 0 is the header.
 app.post('/api/tally/push', async (req, res) => {
@@ -4002,7 +4008,7 @@ function buildDealerFyLedger(dealerKey, vouchers, ledgerBalance) {
   const opening = openingKnown ? closing - (totalDebit - totalCredit) : 0;
   let bal = opening;
   rows.forEach(r => { bal += r.debit - r.credit; r.balance = bal; });
-  return { fyLabel: `${financialYearStartLabel(new Date())} se aaj tak`, opening, openingKnown, closing, totalDebit, totalCredit, rows };
+  return { fyLabel: `${financialYearStartLabel(new Date())} to today`, opening, openingKnown, closing, totalDebit, totalCredit, rows };
 }
 
 function bucketForDays(days) {
@@ -4163,7 +4169,7 @@ app.put('/api/o2d-fms/dealers/:name/tally-name', requireAuth, async (req, res) =
     if (!name) return res.status(400).json({ error: 'Dealer name missing' });
     if (tallyName) {
       const ledger = await getLedgerBalancesByDealer();
-      if (!ledger[tallyName.toLowerCase()]) return res.status(400).json({ error: 'Ye naam Tally mein nahi mila — list se chunein' });
+      if (!ledger[tallyName.toLowerCase()]) return res.status(400).json({ error: 'This name was not found in Tally — select it from the list' });
     }
     await withDealerTables(async () => {
       await ensureDealerDetailCols();
@@ -4315,11 +4321,11 @@ app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Counter name and at least one product are required' });
     }
     const discountPct = parseO2dDiscountPct(req.body.discountPct);
-    if (discountPct === null) return res.status(400).json({ error: 'CD / Discount % 0 se 50 ke beech ho' });
+    if (discountPct === null) return res.status(400).json({ error: 'CD / Discount % must be between 0 and 50' });
     // Dealer must come from the list (client 2026-11-04: "type kar sake, dropdown se select mandatory").
     // A new dealer is added in Dealer Master / Onboarding first — it then shows in the list.
     const known = (await o2dCustomerNames()).find(n => n.toLowerCase() === String(counterName).trim().replace(/\s+/g, ' ').toLowerCase());
-    if (!known) return res.status(400).json({ error: `"${String(counterName).trim()}" dealer list me nahi hai — list se dealer chunein. Naya dealer ho to pehle Dealer Master me jodein.` });
+    if (!known) return res.status(400).json({ error: `"${String(counterName).trim()}" is not in the dealer list — select a dealer from the list. For a new dealer, add it to Dealer Master first.` });
     counterName = known; // the list's own spelling
     for (const p of products) {
       if (!p.productName || !p.qty) return res.status(400).json({ error: 'Each product needs a name and quantity' });
@@ -4334,7 +4340,7 @@ app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
     let orderNo, rows;
     try {
     const [[lk]] = await lockConn.query("SELECT GET_LOCK('o2d_new_order', 20) AS ok");
-    if (!lk || lk.ok !== 1) return res.status(503).json({ error: 'Abhi ek aur order save ho raha hai — 1 minute baad dobara Save karein' });
+    if (!lk || lk.ok !== 1) return res.status(503).json({ error: 'Another order is being saved right now — please click Save again in 1 minute' });
 
     // Order No. and Order Id are sequential ("Ord-1435", "Order-3074") —
     // read the sheet once, take the current max of each. The whole width (A:BM)
@@ -4363,7 +4369,7 @@ app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
         const last = recent[recent.length - 1], mins = Math.max(1, Math.round((nowS - last[0]) * 1440));
         const items = recent.filter(r => r[colToIdx('Q')] === last[colToIdx('Q')]).map(r => r[colToIdx('M')]).filter(Boolean);
         return res.status(409).json({ needsConfirm: true, duplicateOf: last[colToIdx('Q')],
-          error: `${counterName} ka order ${last[colToIdx('Q')]} abhi ${mins} min pehle bana hai (${items.slice(0, 3).join(', ')}${items.length > 3 ? '…' : ''}). Phir bhi naya order banana hai?` });
+          error: `Order ${last[colToIdx('Q')]} for ${counterName} was created just ${mins} min ago (${items.slice(0, 3).join(', ')}${items.length > 3 ? '…' : ''}). Create a new order anyway?` });
       }
     }
     orderNo = `Ord-${String(await claimNextSeqValue('o2d_order_no', maxOrderNo + 1)).padStart(4, '0')}`;
@@ -4381,9 +4387,9 @@ app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
     let nowSerial = sfmsDateToSerial(new Date());
     const backDate = String(req.body.orderDate || '');
     if (backDate) {
-      if (req.session.role !== 'admin') return res.status(403).json({ error: 'Pichhli tareekh ka order sirf Admin daal sakta hai' });
+      if (req.session.role !== 'admin') return res.status(403).json({ error: 'Only Admin can enter a back-dated order' });
       const todayIst = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(backDate) || backDate > todayIst) return res.status(400).json({ error: 'Order date sahi nahi (aage ki tareekh nahi)' });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(backDate) || backDate > todayIst) return res.status(400).json({ error: 'Invalid order date (future dates are not allowed)' });
       if (backDate < todayIst) nowSerial = nowSerial - Math.round((new Date(todayIst) - new Date(backDate)) / 86400000);
     }
     const dateToSendSerial = dateToSend ? sfmsDateToSerial(new Date(dateToSend + 'T00:00:00')) : '';
@@ -4448,10 +4454,10 @@ app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
           ? `\n\nTotal: ${inr(total)}\nCD ${discountPct}%: −${inr(total * discountPct / 100)}\n💰 *Net Amount: ${inr(total * (1 - discountPct / 100))}*`
           : `\n\n💰 *Total Amount: ${inr(total)}*`) : '');
         sendWhatsAppInBackground(group.id,
-          `${isRepl ? '♻ REPLACEMENT\n' : ''}नया ऑर्डर प्राप्त हुआ\nकृपया ऑर्डर की जाँच करें।\n\n` +
+          `${isRepl ? '♻ REPLACEMENT\n' : ''}New order received\nPlease check the order.\n\n` +
           `Order ID: ${orderNo}\nDealer / Customer Name: ${counterName}\n\n${productLines}\n\n` +
           `Order By : ${orderBy || '—'}\nOrder Form Filled By: ${req.session.name || '—'}\n\n` +
-          `कृपया ऑर्डर की जाँच करके आगे की प्रक्रिया अभी तुरंत पूरी करें।`,
+          `Please check the order and complete the next steps right away.`,
           undefined, `team-group new order ${orderNo}`);
         teamNotified = true;
       } else {
@@ -4630,7 +4636,7 @@ async function o2dWriteRowsAtEnd(sheetsApi, rows) {
   const lockConn = await db.getConnection();
   try {
     const [[lk]] = await lockConn.query("SELECT GET_LOCK('o2d_new_order', 20) AS ok");
-    if (!lk || lk.ok !== 1) { const e = new Error('Abhi ek aur order save ho raha hai — 1 minute baad dobara try karein'); e.status = 503; throw e; }
+    if (!lk || lk.ok !== 1) { const e = new Error('Another order is being saved right now — please try again in 1 minute'); e.status = 503; throw e; }
     const all = await sheetsApi.spreadsheets.values.get({
       spreadsheetId: o2dSheetId(), range: `'${O2D_TAB}'!A${O2D_DATA_START_ROW}:${O2D_LAST_COL}`, valueRenderOption: 'UNFORMATTED_VALUE' });
     let lastUsed = O2D_DATA_START_ROW - 1;
@@ -4700,7 +4706,7 @@ app.post('/api/o2d-fms/add-order-items', requireAuth, async (req, res) => {
         const key = x => String(x || '').trim().toLowerCase();
         const dup = products.find(p => existingRows.some(r => (r[16] || '') === orderNo && key(r[12]) === key(p.productName)
           && Number(r[14]) === Number(p.qty) && Number(r[0]) > 0 && nowSerial - Number(r[0]) < 3 / 1440));
-        if (dup) return res.status(409).json({ duplicate: true, error: `"${dup.productName}" × ${dup.qty} is order me abhi-abhi add ho chuka hai — dobara add nahi kiya. Refresh karke dekhein.` });
+        if (dup) return res.status(409).json({ duplicate: true, error: `"${dup.productName}" × ${dup.qty} was just added to this order — it was not added again. Please refresh and check.` });
       }
       const rows = products.map((p, i) => [
         nowSerial, template[1] || '', template[2] || '', template[3] || '', template[4] || '', template[5] || '',
@@ -4833,13 +4839,13 @@ app.put('/api/o2d-fms/order/:orderNo/delivered', requireAuth, async (req, res) =
     await o2dDeliveryTable();
     const b = req.body || {};
     if (b.undo) {
-      if (req.session.role !== 'admin') return res.status(403).json({ error: 'Sirf Admin delivery hata sakta hai' });
+      if (req.session.role !== 'admin') return res.status(403).json({ error: 'Only Admin can remove a delivery' });
       await db.query('DELETE FROM o2d_deliveries WHERE order_no=?', [req.params.orderNo]);
       return res.json({ success: true });
     }
     const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : null;
-    if (!date) return res.status(400).json({ error: 'Delivery ki tareekh chunein' });
-    if (date > new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10)) return res.status(400).json({ error: 'Aage ki tareekh nahi ho sakti' });
+    if (!date) return res.status(400).json({ error: 'Select the delivery date' });
+    if (date > new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10)) return res.status(400).json({ error: 'Date cannot be in the future' });
     await db.query(`INSERT INTO o2d_deliveries (order_no, delivered_on, received_by, remark, marked_by) VALUES (?,?,?,?,?)
       ON DUPLICATE KEY UPDATE delivered_on=VALUES(delivered_on), received_by=VALUES(received_by), remark=VALUES(remark), marked_by=VALUES(marked_by), marked_at=NOW()`,
       [String(req.params.orderNo).slice(0, 60), date, String(b.receivedBy || '').trim().slice(0, 255) || null, String(b.remark || '').trim().slice(0, 500) || null, req.session.userId]);
@@ -4909,7 +4915,7 @@ async function readO2dOrderRows(sheetsApi, orderNo, lastCol) {
 
 app.post('/api/o2d-fms/order/:orderNo/hold', requireAuth, async (req, res) => {
   try {
-    if (!(await canControlO2dOrder(req))) return res.status(403).json({ error: 'Hold / Resume sirf Accounts ya Admin kar sakta hai' });
+    if (!(await canControlO2dOrder(req))) return res.status(403).json({ error: 'Only Accounts or Admin can hold / resume' });
     const orderNo = req.params.orderNo;
     const hold = !!req.body.hold;
     // Two kinds (client video, 2026-10-17): "Stock not available" is counted
@@ -4930,10 +4936,10 @@ app.post('/api/o2d-fms/order/:orderNo/hold', requireAuth, async (req, res) => {
 app.post('/api/o2d-fms/order/:orderNo/cancel', requireAuth, async (req, res) => {
   try {
     // Client 2026-11-13: "cancel order ka option ... only for admin".
-    if (req.session.role !== 'admin') return res.status(403).json({ error: 'Order cancel sirf Admin kar sakta hai' });
+    if (req.session.role !== 'admin') return res.status(403).json({ error: 'Only Admin can cancel an order' });
     const orderNo = req.params.orderNo;
     const reason = String(req.body.reason || '').trim().slice(0, 500);
-    if (!reason) return res.status(400).json({ error: 'Cancel ka reason likhein' });
+    if (!reason) return res.status(400).json({ error: 'Enter a reason for cancelling' });
     const orders = await getO2dOrders();
     const o = orders.find(x => x.orderNo === orderNo);
     if (!o) return res.status(404).json({ error: `Order ${orderNo} not found` });
@@ -5010,16 +5016,16 @@ app.get('/api/o2d-fms/short-items', requireAuth, async (req, res) => {
 // fresh order at step 1 (Accounts), all details copied from the parent — nothing to fill.
 app.post('/api/o2d-fms/short-items/process', requireAuth, async (req, res) => {
   try {
-    if (!(await canEditO2dOrder(req))) return res.status(403).json({ error: 'Sirf O2D team / Admin order bana sakta hai' });
+    if (!(await canEditO2dOrder(req))) return res.status(403).json({ error: 'Only the O2D team / Admin can create an order' });
     const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map(Number).filter(n => n > 0);
-    if (!ids.length) return res.status(400).json({ error: 'Koi item nahi chuna' });
+    if (!ids.length) return res.status(400).json({ error: 'No item selected' });
     await ensureO2dShortItems();
     const conn = await db.getConnection();
     let items;
     try {
       await conn.beginTransaction();
       [items] = await conn.query("SELECT * FROM o2d_short_items WHERE id IN (?) AND status='pending' FOR UPDATE", [ids]);
-      if (!items.length) { await conn.rollback(); return res.status(409).json({ error: 'Ye item pehle hi process / hata diye gaye — refresh karein' }); }
+      if (!items.length) { await conn.rollback(); return res.status(409).json({ error: 'These items were already processed / removed — please refresh' }); }
       await conn.query("UPDATE o2d_short_items SET status='processing' WHERE id IN (?)", [items.map(i => i.id)]);
       await conn.commit();
     } catch (e) { await conn.rollback().catch(() => {}); throw e; } finally { conn.release(); }
@@ -5064,11 +5070,11 @@ app.post('/api/o2d-fms/short-items/process', requireAuth, async (req, res) => {
 // ✕ Hatao: not needed any more (dealer doesn't want it) — kept in the 30-day history.
 app.post('/api/o2d-fms/short-items/:id/drop', requireAuth, async (req, res) => {
   try {
-    if (!(await canEditO2dOrder(req))) return res.status(403).json({ error: 'Sirf O2D team / Admin' });
+    if (!(await canEditO2dOrder(req))) return res.status(403).json({ error: 'O2D team / Admin only' });
     await ensureO2dShortItems();
     const [r] = await db.query("UPDATE o2d_short_items SET status='dropped', drop_reason=?, done_at=NOW(), done_by=? WHERE id=? AND status='pending'",
       [String(req.body.reason || '').trim().slice(0, 255) || null, req.session.userId, Number(req.params.id)]);
-    if (!r.affectedRows) return res.status(409).json({ error: 'Item pehle hi process / hata diya gaya' });
+    if (!r.affectedRows) return res.status(409).json({ error: 'Item was already processed / removed' });
     res.json({ success: true });
   } catch (err) { sendServerError(res, err); }
 });
@@ -5108,7 +5114,7 @@ async function setO2dOrderType(orderNo, type) {
 // New Order / Replacement changed later (older orders, or picked wrong on the form).
 app.post('/api/o2d-fms/order/:orderNo/type', requireAuth, async (req, res) => {
   try {
-    if (!(await canEditO2dOrder(req))) return res.status(403).json({ error: 'Sirf Admin / PC / O2D step doer badal sakta hai' });
+    if (!(await canEditO2dOrder(req))) return res.status(403).json({ error: 'Only Admin / PC / O2D step doer can change this' });
     const type = req.body.orderType === 'replacement' ? 'replacement' : '';
     await setO2dOrderType(String(req.params.orderNo).slice(0, 64), type);
     await bumpSheetVer('o2d').catch(() => {});
@@ -5118,9 +5124,9 @@ app.post('/api/o2d-fms/order/:orderNo/type', requireAuth, async (req, res) => {
 // Set / change it later (older orders, or forgotten on the form): anyone who may control the order.
 app.post('/api/o2d-fms/order/:orderNo/discount', requireAuth, async (req, res) => {
   try {
-    if (!(await canEditO2dOrder(req))) return res.status(403).json({ error: 'Sirf Admin / PC / O2D step doer discount badal sakta hai' });
+    if (!(await canEditO2dOrder(req))) return res.status(403).json({ error: 'Only Admin / PC / O2D step doer can change the discount' });
     const pct = parseO2dDiscountPct(req.body.discountPct);
-    if (pct === null) return res.status(400).json({ error: 'CD / Discount % 0 se 50 ke beech ho' });
+    if (pct === null) return res.status(400).json({ error: 'CD / Discount % must be between 0 and 50' });
     await setO2dDiscountPct(String(req.params.orderNo).slice(0, 64), pct);
     res.json({ success: true, discountPct: pct });
   } catch (err) { sendServerError(res, err); }
@@ -5139,8 +5145,8 @@ app.post('/api/o2d-fms/order/:orderNo/remove-item', requireAuth, async (req, res
     const lines = await readO2dOrderRows(sheetsApi, orderNo, billStep.status);
     const line = lines.find(l => l.row === row);
     if (!line) return res.status(404).json({ error: 'Item not found in this order — refresh and try again' });
-    if (line.r[colToIdx(billStep.status)]) return res.status(400).json({ error: 'Bill ban chuka hai — ab item nahi hata sakte' });
-    if (lines.length < 2) return res.status(400).json({ error: 'Order ka akela item hai — poora order Cancel karein' });
+    if (line.r[colToIdx(billStep.status)]) return res.status(400).json({ error: 'The bill is already made — items can no longer be removed' });
+    if (lines.length < 2) return res.status(400).json({ error: 'This is the only item in the order — cancel the whole order instead' });
     const cols = ['A:R', ...O2D_STEPS.flatMap(s => [s.actual, s.status, ...s.extra.map(e => e.col)])];
     await sheetsApi.spreadsheets.values.batchClear({ spreadsheetId: o2dSheetId(), requestBody: { ranges: cols.map(c => c.includes(':') ? `'${O2D_TAB}'!A${row}:R${row}` : `'${O2D_TAB}'!${c}${row}`) } });
     res.json({ success: true });
@@ -5227,31 +5233,31 @@ app.put('/api/o2d-fms/order/:orderNo/admin-edit', requireAuth, requireAdmin, asy
     const orderNo = req.params.orderNo, b = req.body || {}, h = b.header || {};
     const s = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
     const counterName = s(h.counterName, 255);
-    if (!counterName) return res.status(400).json({ error: 'Counter name zaroori hai' });
+    if (!counterName) return res.status(400).json({ error: 'Counter name is required' });
     const edits = Array.isArray(b.edits) ? b.edits : [], adds = Array.isArray(b.adds) ? b.adds : [];
     const num = v => (v === '' || v === null || v === undefined) ? NaN : Number(v);
     for (const p of [...edits, ...adds]) {
-      if (!String(p.productName || '').trim()) return res.status(400).json({ error: 'Har item ka product naam chahiye' });
-      if (!(num(p.qty) >= 0)) return res.status(400).json({ error: 'Qty 0 ya zyada' });
-      if (p.rate !== '' && p.rate !== undefined && !(num(p.rate) >= 0)) return res.status(400).json({ error: 'Rate 0 ya zyada' });
+      if (!String(p.productName || '').trim()) return res.status(400).json({ error: 'Every item needs a product name' });
+      if (!(num(p.qty) >= 0)) return res.status(400).json({ error: 'Qty must be 0 or more' });
+      if (p.rate !== '' && p.rate !== undefined && !(num(p.rate) >= 0)) return res.status(400).json({ error: 'Rate must be 0 or more' });
     }
-    if (adds.some(p => !(num(p.qty) > 0))) return res.status(400).json({ error: 'Naye item ki qty 0 se zyada ho' });
+    if (adds.some(p => !(num(p.qty) > 0))) return res.status(400).json({ error: 'A new item needs qty more than 0' });
     const stepCols = O2D_STEPS.flatMap(st => [st.actual, st.status, ...st.extra.map(e => e.col)]);
     const lastCol = idxToCol(Math.max(...stepCols.map(colToIdx), colToIdx('R')));
     const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets']);
     const lines = await readO2dOrderRows(sheetsApi, orderNo, lastCol);
-    if (!lines.length) return res.status(404).json({ error: `Order ${orderNo} nahi mila` });
+    if (!lines.length) return res.status(404).json({ error: `Order ${orderNo} not found` });
     const byRow = Object.fromEntries(lines.map(l => [l.row, l]));
     const drop = new Set();
     const data = [];
     for (const e of edits) {
       const l = byRow[Number(e.row)];
-      if (!l) return res.status(400).json({ error: `Row ${e.row} ${orderNo} ka nahi — refresh karein` });
+      if (!l) return res.status(400).json({ error: `Row ${e.row} is not part of ${orderNo} — please refresh` });
       if (num(e.qty) === 0) { drop.add(l.row); continue; }
       data.push({ range: `'${O2D_TAB}'!M${l.row}:O${l.row}`, values: [[String(e.productName).trim(), e.rate === '' || e.rate === undefined ? '' : num(e.rate), num(e.qty)]] });
     }
     const kept = lines.filter(l => !drop.has(l.row));
-    if (!kept.length && !adds.length) return res.status(400).json({ error: 'Saare item hat jayenge — poora order Cancel karein' });
+    if (!kept.length && !adds.length) return res.status(400).json({ error: 'All items would be removed — cancel the whole order instead' });
     const header = [counterName, s(h.area, 255)], tail = [s(h.orderBy, 120), s(h.paymentTerms, 120), s(h.remark, 1000)];
     kept.forEach(l => {
       data.push({ range: `'${O2D_TAB}'!C${l.row}:D${l.row}`, values: [header] });
@@ -5735,7 +5741,7 @@ app.get('/api/my-home-location', requireAuth, async (req, res) => {
 app.put('/api/my-home-location', requireAuth, async (req, res) => {
   try {
     const lat = Number((req.body || {}).lat), lng = Number((req.body || {}).lng), acc = Math.round(Number((req.body || {}).accuracy) || 0) || null;
-    if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) || (lat === 0 && lng === 0)) return res.status(400).json({ error: 'Location sahi nahi mili — GPS on karke dobara try karein' });
+    if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) || (lat === 0 && lng === 0)) return res.status(400).json({ error: 'Could not get a valid location — turn on GPS and try again' });
     await ensureEmpHomeCols();
     await db.query(`INSERT INTO employee_profiles (user_id, home_lat, home_lng, home_accuracy, home_saved_at, updated_by) VALUES (?,?,?,?,NOW(),?)
       ON DUPLICATE KEY UPDATE home_lat=VALUES(home_lat), home_lng=VALUES(home_lng), home_accuracy=VALUES(home_accuracy), home_saved_at=NOW(), updated_by=VALUES(updated_by)`,
@@ -5748,7 +5754,7 @@ app.put('/api/my-home-location', requireAuth, async (req, res) => {
 // ══════════════════════════════════════════════════════
 // PAGES
 // ══════════════════════════════════════════════════════
-app.get('/', (req, res) => { res.set('Cache-Control', CDN_CACHE); res.sendFile(path.join(__dirname, 'public', 'index.html')); });
+app.get('/', (req, res) => { res.set('Cache-Control', CDN_CACHE); res.type('html').send(versionedHtml('index.html')); });
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed CHECKLIST MASTER module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
@@ -5769,11 +5775,11 @@ const DD_STATIC = {
   gst: ['0%', '5%', '12%', '18%', '28%'],
   brought_by: ['Salesman', 'Courier', 'Transport', 'Customer khud', 'Dealer khud'],
   repl_defect: ['Not working', 'Tuta hua (broken)', 'Noise / awaaz', 'Motor jal gaya', 'Speed kam', 'Body damage', 'Wiring problem'],
-  repl_not_ours: ['Doosri company ka product', 'Warranty khatam', 'Customer damage', 'Bill nahi hai'],
-  ow_reason: ['Bill 1 saal se purana', 'Bill nahi hai', 'Pani gaya', 'Jala hua / burn', 'Physical damage', 'Customer ne khola'],
-  hold_reason: ['Stock nahi hai', 'Payment pending', 'Party ne roka', 'Credit limit cross', 'Rate confirm baaki'],
-  delay_reason: ['Stock nahi tha', 'Party available nahi', 'Transport nahi mila', 'Payment pending', 'Staff chhutti par'],
-  inout_reason: ['Spare kam aaya', 'Purana piece nahi mila', 'Customer ke paas reh gaya'],
+  repl_not_ours: ['Other company product', 'Warranty expired', 'Customer damage', 'No bill'],
+  ow_reason: ['Bill older than 1 year', 'No bill', 'Water damage', 'Burnt', 'Physical damage', 'Opened by customer'],
+  hold_reason: ['Out of stock', 'Payment pending', 'Stopped by party', 'Credit limit exceeded', 'Rate not confirmed'],
+  delay_reason: ['Out of stock', 'Party not available', 'No transport', 'Payment pending', 'Staff on leave'],
+  inout_reason: ['Fewer spares received', 'Old piece not returned', 'Left with customer'],
   received_by: ['Dukaan malik', 'Staff', 'Transport', 'Counter boy'],
   staff: []
 };
@@ -5809,18 +5815,40 @@ app.get('/api/dd-lists', requireAuth, async (req, res) => {
 // instead of running old code for days (client video 2026-11-12 — PC Follow-up
 // looked "wapas waisa" on a tab opened before the 11-07 change). Vercel gives
 // every file the same mtime, so the plain ETag only changes with the file size.
+// Asset links in the pages carry a content hash (/theme.js?v=3f2a91c0e1b4).
+// Hostinger's CDN serves files from public/ itself with a 7-day cache and never
+// sees our Cache-Control, so a plain /theme.js could stay old in browsers for a
+// week after a deploy (2026-11-28: new app.html ran with an old theme.js). The
+// hash changes only when that file changes, so unchanged files stay cached.
+const _assetVer = new Map();
+function assetVer(rel) {
+  if (!_assetVer.has(rel)) {
+    let v = '';
+    try { v = crypto.createHash('sha1').update(require('fs').readFileSync(path.join(__dirname, 'public', rel))).digest('hex').slice(0, 12); }
+    catch (e) { v = ''; } // not a file in public/ — leave the link as it is
+    _assetVer.set(rel, v);
+  }
+  return _assetVer.get(rel);
+}
+const _versionedHtml = new Map();
+function versionedHtml(file) {
+  if (!_versionedHtml.has(file)) {
+    const html = require('fs').readFileSync(path.join(__dirname, 'public', file), 'utf8');
+    _versionedHtml.set(file, html.replace(/(\b(?:src|href)=")\/([\w./-]+\.(?:css|js|png|svg|webp|jpg|jpeg|ico|json))"/g,
+      (m, attr, rel) => { const v = assetVer(rel); return v ? `${attr}/${rel}?v=${v}"` : m; }));
+  }
+  return _versionedHtml.get(file);
+}
+// The page's version covers every asset it links, so any changed file makes open tabs offer a reload.
 let _appHtmlVer = null;
 function appHtmlVer() {
-  if (!_appHtmlVer) {
-    try { _appHtmlVer = crypto.createHash('sha1').update(require('fs').readFileSync(path.join(__dirname, 'public', 'app.html'))).digest('hex').slice(0, 12); }
-    catch (e) { _appHtmlVer = 'x'; }
-  }
+  if (!_appHtmlVer) { try { _appHtmlVer = crypto.createHash('sha1').update(versionedHtml('app.html')).digest('hex').slice(0, 12); } catch (e) { _appHtmlVer = 'x'; } }
   return _appHtmlVer;
 }
 app.get('/app', (req, res) => {
   res.set('Cache-Control', CDN_CACHE);
   res.set('X-App-Ver', appHtmlVer());
-  res.sendFile(path.join(__dirname, 'public', 'app.html'));
+  res.type('html').send(versionedHtml('app.html'));
 });
 
 if (process.env.VERCEL) {

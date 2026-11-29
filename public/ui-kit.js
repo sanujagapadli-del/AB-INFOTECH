@@ -163,7 +163,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
   const dmy = s => { const d = parseYmd(s); return d ? `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}` : ''; };
   function rangeText(a, b) {
     const da = parseYmd(a), db = parseYmd(b);
-    if (!da && !db) return 'Sab dates';
+    if (!da && !db) return 'All dates';
     if (!da) return `… – ${db.getDate()} ${MON[db.getMonth()]} ${db.getFullYear()}`;
     if (!db) return `${da.getDate()} ${MON[da.getMonth()]} ${da.getFullYear()} – …`;
     if (a === b) return `${da.getDate()} ${MON[da.getMonth()]} ${da.getFullYear()}`;
@@ -172,16 +172,16 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
   }
   // Same Monday-start week and labels as the old Aaj/Kal chips (datePresetRange).
   const PRESETS = [
-    ['today', 'Aaj', () => { const d = new Date(); return [d, d]; }],
-    ['yday', 'Kal', () => { const d = new Date(); d.setDate(d.getDate() - 1); return [d, d]; }],
-    ['thisweek', 'Is hafte', () => { const d = new Date(), m = new Date(); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return [m, d]; }],
-    ['lastweek', 'Pichhla hafta', () => { const m = new Date(); m.setDate(m.getDate() - ((m.getDay() + 6) % 7) - 7); const s = new Date(m); s.setDate(m.getDate() + 6); return [m, s]; }],
-    ['7d', 'Last 7 din', () => { const d = new Date(), s = new Date(); s.setDate(s.getDate() - 6); return [s, d]; }],
-    ['month', 'Is mahine', () => { const d = new Date(); return [new Date(d.getFullYear(), d.getMonth(), 1), d]; }],
-    ['lastmonth', 'Pichhla mahina', () => { const d = new Date(); return [new Date(d.getFullYear(), d.getMonth() - 1, 1), new Date(d.getFullYear(), d.getMonth(), 0)]; }],
-    ['30d', 'Last 30 din', () => { const d = new Date(), s = new Date(); s.setDate(s.getDate() - 29); return [s, d]; }],
-    ['fy', 'Is FY (Apr–Mar)', () => { const d = new Date(), y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; return [new Date(y, 3, 1), d]; }],
-    ['lastfy', 'Pichhla FY', () => { const d = new Date(), y = (d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1) - 1; return [new Date(y, 3, 1), new Date(y + 1, 2, 31)]; }]
+    ['today', 'Today', () => { const d = new Date(); return [d, d]; }],
+    ['yday', 'Yesterday', () => { const d = new Date(); d.setDate(d.getDate() - 1); return [d, d]; }],
+    ['thisweek', 'This week', () => { const d = new Date(), m = new Date(); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return [m, d]; }],
+    ['lastweek', 'Last week', () => { const m = new Date(); m.setDate(m.getDate() - ((m.getDay() + 6) % 7) - 7); const s = new Date(m); s.setDate(m.getDate() + 6); return [m, s]; }],
+    ['7d', 'Last 7 days', () => { const d = new Date(), s = new Date(); s.setDate(s.getDate() - 6); return [s, d]; }],
+    ['month', 'This month', () => { const d = new Date(); return [new Date(d.getFullYear(), d.getMonth(), 1), d]; }],
+    ['lastmonth', 'Last month', () => { const d = new Date(); return [new Date(d.getFullYear(), d.getMonth() - 1, 1), new Date(d.getFullYear(), d.getMonth(), 0)]; }],
+    ['30d', 'Last 30 days', () => { const d = new Date(), s = new Date(); s.setDate(s.getDate() - 29); return [s, d]; }],
+    ['fy', 'This FY (Apr–Mar)', () => { const d = new Date(), y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; return [new Date(y, 3, 1), d]; }],
+    ['lastfy', 'Last FY', () => { const d = new Date(), y = (d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1) - 1; return [new Date(y, 3, 1), new Date(y + 1, 2, 31)]; }]
   ].map(([k, label, fn]) => ({ k, label, range: () => fn().map(ymd) }));
   const presetFor = (a, b) => PRESETS.find(p => { const r = p.range(); return r[0] === a && r[1] === b; });
 
@@ -239,7 +239,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     const paint = () => {
       const a = getV(f), b = getV(t), p = presetFor(a, b);
       btn.innerHTML = `${CAL_SVG}${p ? `<span class="kit-range-tag">${esc(p.label)}</span>` : ''}<span class="kit-range-txt">${esc(rangeText(a, b))}</span>${CARET_SVG}`;
-      btn.title = a || b ? `${dmy(a) || '…'} → ${dmy(b) || '…'}` : 'Date range chunein';
+      btn.title = a || b ? `${dmy(a) || '…'} → ${dmy(b) || '…'}` : 'Select a date range';
     };
     // Code that sets .value (presets, "This Month" buttons, page defaults) keeps the button in sync.
     [f, t].forEach(el => Object.defineProperty(el, 'value', { configurable: true, get() { return getV(this); }, set(v) { setV(this, v); paint(); } }));
@@ -265,7 +265,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Date range');
     const cur = presetFor(a0, b0);
     el.innerHTML = `<div class="kit-rp">
-      <div class="kit-rp-presets">${PRESETS.map(p => `<button type="button" data-k="${p.k}" class="${cur && cur.k === p.k ? 'on' : ''}">${esc(p.label)}</button>`).join('')}${allowEmpty ? '<button type="button" data-k="clear">Sab dates</button>' : ''}</div>
+      <div class="kit-rp-presets">${PRESETS.map(p => `<button type="button" data-k="${p.k}" class="${cur && cur.k === p.k ? 'on' : ''}">${esc(p.label)}</button>`).join('')}${allowEmpty ? '<button type="button" data-k="clear">All dates</button>' : ''}</div>
       <div class="kit-rp-main">
         <div class="kit-rp-cal"><input type="text" hidden></div>
         <div class="kit-rp-foot">
@@ -365,7 +365,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
         if (words.length) words.forEach(w => { label = label.replace(new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'ig'), '<mark>$1</mark>'); });
         html += `<li role="option" data-i="${i}" class="${it.o.selected ? 'sel' : ''}${it.dis ? ' dis' : ''}" aria-selected="${it.o.selected}">${label}</li>`;
       });
-      ul.innerHTML = html || '<li class="kit-empty">Kuch nahi mila</li>';
+      ul.innerHTML = html || '<li class="kit-empty">No matches found</li>';
       const sel = shown.findIndex(it => it.o.selected && !it.dis);
       setAct(words.length ? shown.findIndex(it => !it.dis) : sel);
     };
@@ -687,7 +687,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     box.dataset.kitRetry = '1';
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'btn btn-outline btn-sm kit-retry';
-    b.innerHTML = iconSvg('refresh-cw') + 'Dobara try karein';
+    b.innerHTML = iconSvg('refresh-cw') + 'Try again';
     b.addEventListener('click', () => {
       const fromHash = (/^#\/([\w-]+)/.exec(location.hash) || [])[1];
       const pg = fromHash || page.id.slice(5);
@@ -799,7 +799,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     const el = document.createElement('div');
     el.className = 'kit-menu kit-cols-menu'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Columns');
     const hidden = new Set(lsGet(key) || []);
-    el.innerHTML = `<div class="kit-cols-head">Columns dikhao / chhupao</div>` + heads.map((h, i) => h ? `<label><input type="checkbox" data-h="${esc(h)}" ${hidden.has(h) ? '' : 'checked'}> ${esc(h)}</label>` : '').join('') + '<button type="button" class="kit-cols-reset">Sab dikhao</button>';
+    el.innerHTML = `<div class="kit-cols-head">Show / hide columns</div>` + heads.map((h, i) => h ? `<label><input type="checkbox" data-h="${esc(h)}" ${hidden.has(h) ? '' : 'checked'}> ${esc(h)}</label>` : '').join('') + '<button type="button" class="kit-cols-reset">Show all</button>';
     el.addEventListener('change', () => {
       const off = [...el.querySelectorAll('input:not(:checked)')].map(i => i.dataset.h);
       if (off.length >= heads.filter(Boolean).length) { el.querySelector('input:not(:checked)').checked = true; return; } // keep one column
@@ -808,7 +808,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     el.querySelector('.kit-cols-reset').addEventListener('click', () => { lsSet(key, []); el.querySelectorAll('input').forEach(i => { i.checked = true; }); applyCols(t, heads); markBtn(btn, 0); });
     showPop(el, btn);
   }
-  const markBtn = (btn, n) => { btn.querySelector('span').textContent = n ? `Columns (${n} chhupe)` : 'Columns'; };
+  const markBtn = (btn, n) => { btn.querySelector('span').textContent = n ? `Columns (${n} hidden)` : 'Columns'; };
   const tableAnchor = t => t.closest('.table-wrap, .mis-table-wrap') || (t.parentElement && t.parentElement.children.length === 1 && t.parentElement !== t.closest('.page') ? t.parentElement : t);
   function pageRows(t) {
     const rows = [...t.tBodies[0].rows];
@@ -828,7 +828,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     }
     const left = rows.length - Math.min(shown, rows.length);
     more.hidden = left <= 0;
-    more.innerHTML = left > 0 ? `<button type="button" class="btn btn-outline btn-sm">Aur ${Math.min(PAGE_ROWS, left)} dikhao</button><button type="button" class="btn btn-outline btn-sm" data-all>Sab ${rows.length} dikhao</button><span>${Math.min(shown, rows.length)} / ${rows.length}</span>` : '';
+    more.innerHTML = left > 0 ? `<button type="button" class="btn btn-outline btn-sm">Show ${Math.min(PAGE_ROWS, left)} more</button><button type="button" class="btn btn-outline btn-sm" data-all>Show all ${rows.length}</button><span>${Math.min(shown, rows.length)} / ${rows.length}</span>` : '';
   }
   function enhanceTable(t) {
     if (!t.dataset.kitT) {
@@ -890,7 +890,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
   }
 
   // ── 9. page titles on pages that open straight into buttons ────
-  const TITLE_PAGES = { 'o2d-fms': 'Order se dispatch tak har order', 'service-fms': 'Complaint se check-out tak', 'purchase-fms': 'Indent → PO → maal aana', 'employees': 'Staff details, salary, documents', 'records': 'Har hafte ka kaam, employee-wise' };
+  const TITLE_PAGES = { 'o2d-fms': 'Every order from booking to dispatch', 'service-fms': 'From complaint to check-out', 'purchase-fms': 'Indent → PO → goods received', 'employees': 'Staff details, salary, documents', 'records': 'Weekly work, employee-wise' };
   function addPageTitles() {
     Object.entries(TITLE_PAGES).forEach(([pg, sub]) => {
       const page = document.getElementById('page-' + pg);
@@ -955,7 +955,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     empty.forEach(f => {
       if (f.classList.contains('kit-invalid')) return;
       f.classList.add('kit-invalid'); f.setAttribute('aria-invalid', 'true');
-      const m = document.createElement('div'); m.className = 'kit-err'; m.textContent = 'Ye bharna zaroori hai';
+      const m = document.createElement('div'); m.className = 'kit-err'; m.textContent = 'This field is required';
       // the DD-MM-YYYY box sits in a flex wrapper with 📅 and its hidden date input — message goes under the wrapper
       const wrap = f.parentElement && f.parentElement.querySelector(':scope > input[data-dmy-done]') ? f.parentElement : null;
       (wrap || f).insertAdjacentElement('afterend', m);

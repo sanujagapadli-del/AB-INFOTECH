@@ -333,6 +333,62 @@ body #page-dashboard .overview-cards { grid-template-columns: none !important; g
    Kept in the DOM (the app writes #topbarTitle); phones keep it for the ☰ menu. */
 @media (min-width: 769px) { .topbar { display: none !important; } }
 
+
+/* ── Page action bar (O2D first; reusable): primary left, tools right ── */
+.th-actions { display: flex !important; align-items: center; flex-wrap: wrap; gap: 8px !important; margin: 0 0 16px !important; justify-content: flex-start !important; }
+.th-actions .th-spacer { flex: 1 1 auto; }
+.th-actions .btn svg { width: 16px; height: 16px; flex: none; }
+.btn.btn-icon { width: var(--btn-h); padding: 0 !important; justify-content: center; }
+.th-menu-wrap { position: relative; }
+.th-menu-wrap[hidden] { display: none; }
+.th-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 200px; padding: 6px;
+  background: #fff; border: 1px solid var(--c-border); border-radius: 10px; box-shadow: 0 12px 28px -8px rgba(16, 24, 40, .18);
+}
+.th-menu[hidden] { display: none; }
+.th-menu .btn {
+  display: flex; width: 100%; height: 34px; justify-content: flex-start; gap: 8px; /* no !important: an inline display:none (non-admin) must win */
+  background: transparent !important; border: none !important; color: var(--c-text) !important; font-weight: 500 !important; box-shadow: none !important; transform: none !important;
+}
+.th-menu .btn:hover { background: #F3F6FC !important; }
+.th-menu-label { padding: 6px 10px 4px; font: 600 11px var(--t-font); letter-spacing: .06em; text-transform: uppercase; color: var(--c-muted-2); }
+@media (max-width: 768px) {
+  /* phone: [New Order ……][⟳][⚙] then [Workflow][Export] */
+  .th-actions .th-spacer { display: none; }
+  .th-actions > .btn { flex: 1 1 calc(50% - 4px) !important; order: 2; }
+  .th-actions > .btn-primary { flex: 1 1 auto !important; order: 0; }
+  .th-actions > .btn-icon { flex: 0 0 var(--btn-h) !important; order: 1; }
+  .th-actions > .th-menu-wrap { flex: 0 0 auto; order: 1; width: auto !important; } /* old rule: .page-header > div { width: 100% } */
+}
+/* O2D Reports stat cards → one joined KPI grid (5 per row), like the KPI strip */
+.o2d-stat-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 0 !important; background: #fff;
+  border: 1px solid var(--c-border); border-radius: var(--radius-card); overflow: hidden; box-shadow: var(--card-shadow);
+}
+.o2d-stat-grid .o2d-stat-card {
+  border: none !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important;
+  border-right: 1px solid var(--c-row-line) !important; border-bottom: 1px solid var(--c-row-line) !important; padding: 14px 16px !important;
+}
+.o2d-stat-grid .o2d-stat-card:nth-child(5n) { border-right: none !important; }
+.o2d-stat-grid .o2d-stat-card::after, .o2d-stat-grid .o2d-stat-icon { display: none !important; }
+.o2d-stat-grid .o2d-stat-card.o2d-clickable-row:hover { background: #F8FAFF !important; }
+.o2d-stat-grid .o2d-stat-label { font-size: var(--t-kpi-label) !important; margin-bottom: 4px; }
+.o2d-stat-grid .o2d-stat-value { font: 700 var(--t-kpi-value)/1.15 var(--t-font) !important; }
+@media (max-width: 900px) { .o2d-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .o2d-stat-grid .o2d-stat-card:nth-child(5n) { border-right: 1px solid var(--c-row-line) !important; } .o2d-stat-grid .o2d-stat-card:nth-child(2n) { border-right: none !important; } }
+#thO2dKpis[hidden] { display: none !important; }
+/* KPI strip inside a card: flat (no second shadow) */
+.th-kpis.th-kpis-flat { box-shadow: none !important; background: #FBFCFE !important; }
+/* the KPI "Pending" cell opens the pending list (replaces the old Pending orders button) */
+#o2dPendingBox { display: none !important; }
+.th-kpi.th-click { cursor: pointer; }
+.th-kpi.th-click:hover { background: #F8FAFF !important; }
+.th-kpi.th-click .k-label { color: var(--c-primary) !important; }
+/* O2D list quick filters (built by the app with inline styles) → one segmented style */
+#o2dListWrap button[onclick^="switchO2dFmsSubView"] {
+  height: 32px; padding: 0 12px !important; border-radius: 8px !important; border-width: 1px !important;
+  font: 500 13px var(--t-font) !important; display: inline-flex; align-items: center; gap: 6px;
+}
+
 /* ═════════════════════════════════════════════════════════════
    MOTION — every animation of the theme lives in this block (+ the
    "// MOTION" block in theme.js). Delete both to switch motion off.

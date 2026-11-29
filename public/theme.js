@@ -7,7 +7,7 @@
   window.__abTheme = true;
 
   const PAGES = {
-    'dashboard': { sec: '', title: 'Dashboard', sub: 'Today's pending work — delegations, checklists and O2D in one place.' },
+    'dashboard': { sec: '', title: 'Dashboard', sub: 'Today’s pending work — delegations, checklists and O2D in one place.' },
     'alltasks': { sec: 'Work', title: 'All Tasks', sub: 'Delegations and checklists — filter, revise and mark done.' },
     'approvals': { sec: 'Work', title: 'Approvals', sub: 'Revision and transfer requests waiting for your decision.' },
     'o2d-fms': { sec: 'O2D System', title: 'O2D FMS', sub: 'Every order from booking to dispatch — steps, delivery and bills.' },
@@ -259,7 +259,7 @@
   function paintO2dKpis() {
     const orders = o2dOrders();
     const open = orders.filter(o => !o.closed && !o.cancelled);
-    const sig = orders.length + ':' + open.length + ':' + open.reduce((a, o) => a + (o.currentStep || 0), 0);
+    const sig = orders.length + ':' + open.length + ':' + open.filter(o => o.onHold).length + ':' + open.reduce((a, o) => a + (o.currentStep || 0), 0);
     const nav = document.getElementById('nav-o2d-fms');
     if (nav) {
       let c = nav.querySelector('.th-count');
@@ -276,22 +276,27 @@
       if (!group) return;
       strip = document.createElement('div');
       strip.id = 'thO2dKpis'; strip.className = 'th-kpis';
-      // after the row that holds the view tabs (never inside that flex row)
-      let host = group;
+      // under the action bar (title → tabs → actions → KPI), never inside a flex row
+      let host = document.getElementById('o2dPageHeader') || group;
       while (host.parentElement && host.parentElement !== page) host = host.parentElement;
       host.after(strip);
     }
+    // "Pending" counts exactly like the app's own pending list: open, not cancelled, not on hold
+    const fresh = open.filter(o => !o.onHold);
+    let today = '';
+    try { today = o2dReportsFmtDate(new Date()); } catch (e) { today = ''; }
+    const newToday = today ? fresh.filter(o => String(o.timestamp || '').startsWith(today)).length : 0;
     const hold = open.filter(o => o.onHold).length;
-    const late = open.filter(o => !o.onHold && overdue(o)).length;
+    const late = fresh.filter(overdue).length;
     const done = orders.filter(o => o.closed && !o.cancelled).length;
     const value = open.reduce((a, o) => a + (Number(String(o.amount || 0).replace(/[^\d.-]/g, '')) || 0), 0);
-    const cell = (label, val, sub, alert) => `<div class="th-kpi${alert ? ' alert' : ''}"><span class="k-label">${esc(label)}</span><span class="k-value">${esc(val)}</span>${sub ? `<span class="k-sub">${esc(sub)}</span>` : ''}</div>`;
-    strip.innerHTML = cell('Total orders', orders.length, 'In this list')
-      + cell('Pending', open.length, 'Not dispatched yet')
-      + cell('Overdue', late, 'Current step past its time', late > 0)
-      + cell('On hold', hold, 'Stock / outstanding')
+    const cell = (label, val, sub, extra) => `<div class="th-kpi${extra || ''}"><span class="k-label">${esc(label)}</span><span class="k-value">${esc(val)}</span>${sub ? `<span class="k-sub">${esc(sub)}</span>` : ''}</div>`;
+    strip.innerHTML = cell('Total Orders', orders.length, 'All orders in the list')
+      + cell('Pending', fresh.length, newToday ? `${newToday} new today` : 'Open, not on hold', ' th-click" role="button" tabindex="0" title="Show pending orders" data-th-act="pending')
+      + cell('Overdue', late, 'Current step past its time', late > 0 ? ' alert' : '')
+      + cell('On Hold', hold, 'Stock or outstanding')
       + cell('Completed', done, 'All steps done')
-      + cell('Pending value', inr(value), 'Order value of pending');
+      + cell('Open Order Value', inr(value), 'Pending + on hold');
   }
 
   // ══════════════════════════════════════════════════════════
@@ -416,6 +421,32 @@
   }
   // ══ end MOTION ══
 
+  // ── Action-bar menus (⚙ Settings): open / close, hide when empty ──
+  window.thMenu = function (btn) {
+    const m = btn.parentElement.querySelector('.th-menu');
+    if (!m) return;
+    const open = m.hidden;
+    document.querySelectorAll('.th-menu').forEach(x => { x.hidden = true; });
+    m.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  };
+  document.addEventListener('click', e => {
+    if (e.target.closest && e.target.closest('.th-menu-wrap > .btn')) return;
+    const inMenu = e.target.closest && e.target.closest('.th-menu');
+    document.querySelectorAll('.th-menu').forEach(x => { if (!inMenu || x !== inMenu || e.target.closest('.btn')) x.hidden = true; });
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.th-menu').forEach(x => { x.hidden = true; }); });
+  function syncMenus() {
+    document.querySelectorAll('.th-menu-wrap').forEach(w => {
+      const any = [...w.querySelectorAll('.th-menu .btn')].some(b => b.style.display !== 'none');
+      w.hidden = !any;
+    });
+  }
+  // KPI cell actions (keyboard too)
+  const kpiAct = el => { if (el && el.dataset.thAct === 'pending' && typeof o2dShowPending === 'function') o2dShowPending(); };
+  document.addEventListener('click', e => { const k = e.target.closest && e.target.closest('.th-kpi[data-th-act]'); if (k) kpiAct(k); });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.th-kpi[data-th-act]')) { e.preventDefault(); kpiAct(e.target); } });
+
   function start() {
     sbGroups();
     motionStart();
@@ -434,8 +465,10 @@
     // light, read-only refresh of the shell bits that follow app state
     setInterval(() => {
       if (!me()) return;
-      sidebarSections(); syncO2dSub(); syncBell();
+      sidebarSections(); syncO2dSub(); syncBell(); syncMenus();
       if (currentPage() === 'o2d-fms' || !o2dSig) paintO2dKpis();
+      const strip = document.getElementById('thO2dKpis');
+      if (strip) { let v = 'fms'; try { v = o2dView; } catch (e) {} strip.hidden = !['fms', 'pc', 'delivery', 'pending'].includes(v); }
     }, 800);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
