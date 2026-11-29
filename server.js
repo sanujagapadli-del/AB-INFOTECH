@@ -816,7 +816,7 @@ function loadGoogleCreds() {
     creds = JSON.parse(process.env.GOOGLE_CREDENTIALS);
   } else {
     try { creds = require('./credentials.json'); }
-    catch (e) { throw new Error('Google credentials not set (GOOGLE_CREDENTIALS_B64 or credentials.json)'); }
+    catch (e) { throw Object.assign(new Error('Google credentials are not set — add GOOGLE_CREDENTIALS_B64 to the hosting environment variables'), { code: 'NOT_CONFIGURED' }); }
   }
   if (creds && creds.private_key) {
     creds.private_key = creds.private_key.replace(/\\\\n/g, '\n').replace(/\\n/g, '\n');
@@ -4251,6 +4251,7 @@ app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
       if (p.rate !== undefined && p.rate !== null && p.rate !== '' && !(Number(p.rate) >= 0)) return res.status(400).json({ error: 'Rate must be a non-negative number' });
     }
 
+    o2dSheetId(); // 503 "O2D_SHEET_ID is not set" when the O2D sheet is not configured
     const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets']);
     // One New Order at a time: the free row is found by reading the sheet, so two
     // orders saved together would otherwise both pick it.
