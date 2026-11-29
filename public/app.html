@@ -360,8 +360,6 @@ tbody tr:last-child td{border-bottom:none;}
 ═══════════════════════════════ */
 .pf-wrap{max-width:900px;}
 .pf-hero{background:var(--surface);border:1px solid var(--gray-200);border-radius:var(--radius-xl);overflow:hidden;box-shadow:0 4px 24px rgba(1,80,170,.08);margin-bottom:16px;}
-.pf-cover{height:110px;background:linear-gradient(120deg,var(--color-primary) 0%,#3b82f6 55%,#06b6d4 100%);position:relative;}
-.pf-cover::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 85% 20%,rgba(255,255,255,.25),transparent 45%),radial-gradient(circle at 10% 90%,rgba(255,255,255,.15),transparent 40%);}
 .pf-hero-body{display:flex;gap:20px;align-items:flex-start;padding:0 24px 20px;margin-top:-56px;position:relative;flex-wrap:wrap;}
 .pf-avatar-wrap{position:relative;flex-shrink:0;}
 .pf-avatar{width:120px;height:120px;border-radius:50%;background:var(--color-primary);display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:800;color:#fff;overflow:hidden;border:5px solid var(--surface);box-shadow:0 8px 24px rgba(1,80,170,.3);cursor:zoom-in;transition:transform .2s;}
@@ -1574,8 +1572,7 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
   <!-- ── PROFILE ── -->
   <div id="page-profile" class="page">
     <div class="pf-wrap">
-      <div class="pf-hero">
-        <div class="pf-cover"></div>
+      <div class="pf-hero pf-split">
         <div class="pf-hero-body">
           <div class="pf-avatar-wrap">
             <div id="profileAvatar" class="pf-avatar" onclick="openAvatarViewer()" title="View / zoom photo">?</div>
@@ -1585,9 +1582,8 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
             <div class="pf-name" id="profileNameDisplay">—</div>
             <div class="pf-chips">
               <span class="pf-chip pf-chip-role" id="profileRoleDisplay">—</span>
-              <span class="pf-chip" id="profileDeptDisplay" style="display:none"></span>
-              <span class="pf-chip" id="profileWeekOffDisplay" style="display:none"></span>
             </div>
+            <dl class="pf-idlist" id="profileIdList"></dl>
             <div class="pf-actions">
               <button class="btn btn-outline btn-sm" onclick="openAvatarViewer()">🔍 View photo</button>
               <button class="btn btn-outline btn-sm" onclick="document.getElementById('profileImgInput').click()">📷 Change Photo</button>
@@ -2893,10 +2889,7 @@ async function init() {
     document.getElementById('pPhone').value = ME.phone || '';
     document.getElementById('profileNameDisplay').textContent = ME.name;
     document.getElementById('profileRoleDisplay').textContent = roleLabel;
-    const pfChip = (id, text) => { const el = document.getElementById(id); el.textContent = text; el.style.display = text ? '' : 'none'; };
-    pfChip('profileDeptDisplay', ME.department ? '🏢 ' + ME.department : '');
-    const pfOff = String(ME.week_off ?? '').split(',').map(x => parseInt(x, 10)).filter(n => n >= 0 && n <= 6).map(n => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][n]);
-    pfChip('profileWeekOffDisplay', pfOff.length ? '📅 Week off: ' + pfOff.join(', ') : '');
+    renderProfileIdList();
 
     setAvatarDisplay(ME.profile_image, initials);
     if (ME.role === 'admin') setTimeout(checkTallySyncHealth, 4000);
@@ -3000,6 +2993,20 @@ async function checkTallySyncHealth() {
   const hrs = Math.floor((Number(bills.mins) || 0) / 60);
   if (hrs >= 3) showToast(`⚠️ Tally has not synced for ${hrs >= 24 ? Math.floor(hrs / 24) + ' days' : hrs + ' hours'}${lastRun && !Number(lastRun.ok) ? ' — last error: ' + String(lastRun.message).slice(0, 80) : ''}. Please check the Tally PC.`, 'error');
 }
+// Profile page: the person's details beside the photo.
+function renderProfileIdList() {
+  const off = String(ME.week_off ?? '').split(',').map(x => parseInt(x, 10)).filter(n => n >= 0 && n <= 6).map(n => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][n]);
+  const rows = [
+    ['User ID', ME.id ? '#' + ME.id : ''],
+    ['Email', ME.email],
+    ['Phone', ME.phone],
+    ['Department', ME.department],
+    ['Role', ME.role === 'admin' ? 'Admin' : 'Employee'],
+    ['Week off', off.join(', ')],
+  ];
+  document.getElementById('profileIdList').innerHTML = rows
+    .map(([k, v]) => `<div><dt>${k}</dt><dd>${v ? esc(String(v)) : '<span class="pf-none">Not set</span>'}</dd></div>`).join('');
+}
 // Set avatar in sidebar + profile page
 function setAvatarDisplay(imageData, initials) {
   const sidebar = document.getElementById('sidebarAvatar');
@@ -3013,7 +3020,8 @@ function setAvatarDisplay(imageData, initials) {
     sidebar.textContent = '';
     // Profile
     profile.style.backgroundImage = `url(${imageData})`;
-    profile.style.backgroundSize = 'cover';
+    profile.style.backgroundSize = 'contain'; // whole photo, never cropped
+    profile.style.backgroundRepeat = 'no-repeat';
     profile.style.backgroundPosition = 'center';
     profile.textContent = '';
   } else {
@@ -5833,6 +5841,7 @@ async function saveProfile() {
   const initials=name.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase();
   document.getElementById('sidebarName').textContent=name;
   document.getElementById('profileNameDisplay').textContent=name;
+  renderProfileIdList();
   if (!ME.profile_image) setAvatarDisplay(null, initials);
   document.getElementById('pCurrent').value='';
   document.getElementById('pNew').value='';
