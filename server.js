@@ -714,6 +714,7 @@ function sendServerError(res, err) {
   const rq = res.req || {};
   if (err && err.code === 'NO_DB') return res.status(503).json({ error: 'Database is not set up yet — please ask the admin to set up the database.' });
   if (err && err.code === 'NOT_CONFIGURED') return res.status(503).json({ error: err.message });
+  if (err && err.status === 413) return res.status(413).json({ error: err.message });
   // Database unreachable / wrong credentials: say so instead of a generic error (details stay in the log).
   if (err && DB_DOWN_CODES.has(err.code)) {
     console.error(`[503] ${rq.method || ''} ${rq.originalUrl || rq.url || ''} database unreachable:`, err.code, err.message);
@@ -1010,7 +1011,74 @@ async function getDriveClient() {
 // (Aadhaar/PAN/GST). Pass `{ public: true }` for the specific cases that
 // genuinely need an unauthenticated link — e.g. an invoice photo sent
 // straight to a dealer over WhatsApp, who has no app login at all.
+// ── Uploads without Google Drive (2026-11-29): when DRIVE_FOLDER_ID or the
+// Google key is missing, files (invoices, photos, dispatch videos, KYC) are
+// kept in MySQL (app_files). Private files: /api/drive-file/db-<token> (login
+// + the same name-based checks as Drive files). Public ones (sent to dealers
+// on WhatsApp): /f/<token> — 24 random hex chars, no login.
+const DB_FILE_MAX_BYTES = 15 * 1024 * 1024;
+let _appFilesOk = false;
+async function ensureAppFilesTable() {
+  if (_appFilesOk) return;
+  await db.query(`CREATE TABLE IF NOT EXISTS app_files (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    token CHAR(24) NOT NULL UNIQUE,
+    name VARCHAR(255) NOT NULL,
+    mime VARCHAR(120) NOT NULL,
+    size INT NOT NULL,
+    is_public TINYINT NOT NULL DEFAULT 0,
+    data LONGBLOB NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  _appFilesOk = true;
+}
+const driveConfigured = () => !!(SFMS_PHOTOS_DRIVE_ID && (process.env.GOOGLE_CREDENTIALS_CELESTILE_B64 || process.env.GOOGLE_CREDENTIALS_B64
+  || process.env.GOOGLE_CREDENTIALS || require('fs').existsSync(path.join(__dirname, 'credentials.json'))));
+// This site's own address, for links that leave the app (WhatsApp to a dealer).
+let _siteOrigin = '';
+app.use((req, res, next) => {
+  if (!_siteOrigin && req.headers.host) {
+    const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+    _siteOrigin = `${proto}://${req.headers.host}`;
+  }
+  next();
+});
+const siteBase = () => (process.env.APP_URL && !/localhost/.test(process.env.APP_URL) ? process.env.APP_URL : _siteOrigin || process.env.APP_URL || '').replace(/\/$/, '');
+async function saveFileToDb(buffer, filename, mimeType, isPublic) {
+  if (buffer.length > DB_FILE_MAX_BYTES) throw Object.assign(new Error(`File is too large (max ${DB_FILE_MAX_BYTES / 1048576} MB)`), { status: 413 });
+  await ensureAppFilesTable();
+  const token = require('crypto').randomBytes(12).toString('hex');
+  try {
+    await db.query('INSERT INTO app_files (token, name, mime, size, is_public, data) VALUES (?,?,?,?,?,?)',
+      [token, String(filename || 'file').slice(0, 255), String(mimeType || 'application/octet-stream').slice(0, 120), buffer.length, isPublic ? 1 : 0, buffer]);
+  } catch (e) {
+    // the host's MySQL max_allowed_packet can be below our own limit
+    if (e.code === 'ER_NET_PACKET_TOO_LARGE') throw Object.assign(new Error('File is too large for the database — please upload a smaller file'), { status: 413 });
+    throw e;
+  }
+  return isPublic ? `${siteBase()}/f/${token}` : `${siteBase()}/api/drive-file/db-${token}`;
+}
+async function sendDbFile(res, row, download) {
+  res.setHeader('Content-Type', row.mime || 'application/octet-stream');
+  res.setHeader('Content-Length', row.size);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  if (download) res.setHeader('Content-Disposition', `attachment; filename="${String(row.name || 'download').replace(/"/g, '')}"`);
+  res.end(row.data);
+}
+// Public file (dealer links). Unknown / private token → 404, never a hint.
+app.get('/f/:token', async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/.test(req.params.token)) return res.status(404).send('Not found');
+    await ensureAppFilesTable();
+    const [[row]] = await db.query('SELECT name, mime, size, data FROM app_files WHERE token=? AND is_public=1', [req.params.token]);
+    if (!row) return res.status(404).send('Not found');
+    await sendDbFile(res, row, req.query.download);
+  } catch (err) { res.status(500).send('Could not load file'); }
+});
+
 async function uploadBufferToDrive(buffer, filename, mimeType, { public: isPublic = false } = {}) {
+  if (!driveConfigured()) return saveFileToDb(buffer, filename, mimeType, isPublic);
   const { Readable } = require('stream');
   const drive = await getDriveClient();
   const created = await drive.files.create({
@@ -1038,6 +1106,15 @@ async function uploadBufferToDrive(buffer, filename, mimeType, { public: isPubli
 // access (it created/owns the file), so it can fetch and re-stream it here.
 app.get('/api/drive-file/:fileId', requireAuth, async (req, res) => {
   try {
+    const dbTok = (/^db-([a-f0-9]{24})$/.exec(req.params.fileId) || [])[1];
+    if (dbTok) {
+      await ensureAppFilesTable();
+      const [[row]] = await db.query('SELECT name, mime, size, data FROM app_files WHERE token=?', [dbTok]);
+      if (!row) return res.status(404).json({ error: 'File not found' });
+      if (/^emp-\d+-/.test(row.name) && !(await canSeeEmployees(req))) return res.status(403).json({ error: 'No access to this file' });
+      if (/-kyc-(aadhar|pan|gst|shop)-\d+\.jpg$/.test(row.name) && !(await canAccessDealers(req))) return res.status(403).json({ error: 'No access to this file' });
+      return sendDbFile(res, row, req.query.download);
+    }
     const drive = await getDriveClient();
     const meta = await drive.files.get({ fileId: req.params.fileId, fields: 'name,mimeType', supportsAllDrives: true });
     // Sensitive uploads are recognised by the name they were saved under:
@@ -5330,7 +5407,7 @@ app.post('/api/o2d-fms/order/:orderNo/video', requireAuth,
     const ext = mime.includes('mp4') ? 'mp4' : 'webm';
     const safeNo = orderNo.replace(/[^\w-]/g, '');
     const link = await uploadBufferToDrive(req.body, `${safeNo}-dispatch-${Date.now()}.${ext}`, mime, { public: true });
-    const id = (link.match(/[?&]id=([\w-]+)/) || [])[1];
+    const id = /drive\.google\.com/.test(link) ? (link.match(/[?&]id=([\w-]+)/) || [])[1] : null;
     const url = id ? `https://drive.google.com/file/d/${id}/view` : link;
     const seconds = parseInt(req.query.seconds, 10) || null;
     const [ins] = await withO2dOrderTables(() => db.query(

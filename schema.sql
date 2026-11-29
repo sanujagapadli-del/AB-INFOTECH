@@ -146,3 +146,16 @@ CREATE TABLE IF NOT EXISTS o2d_sheet (
   row_num INT PRIMARY KEY,
   cells MEDIUMTEXT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Uploaded files (invoices, photos, dispatch videos, KYC) when Google Drive is not
+-- set up. Public files are served at /f/<token>, private ones need a login.
+CREATE TABLE IF NOT EXISTS app_files (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  token CHAR(24) NOT NULL UNIQUE,
+  name VARCHAR(255) NOT NULL,
+  mime VARCHAR(120) NOT NULL,
+  size INT NOT NULL,
+  is_public TINYINT NOT NULL DEFAULT 0,
+  data LONGBLOB NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
