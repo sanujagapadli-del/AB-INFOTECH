@@ -360,6 +360,22 @@ body #page-dashboard .overview-cards { grid-template-columns: none !important; g
   .th-actions > .btn-icon { flex: 0 0 var(--btn-h) !important; order: 1; }
   .th-actions > .th-menu-wrap { flex: 0 0 auto; order: 1; width: auto !important; } /* old rule: .page-header > div { width: 100% } */
 }
+/* O2D ⚙ Steps & Doers — step settings table */
+.sc-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; font: 600 13px var(--t-font); color: var(--c-navy); }
+.sc-head span { font: 400 12px var(--t-font); color: var(--c-muted); }
+.sc-body { border: 1px solid var(--c-border); border-radius: 10px; overflow: auto; max-height: 300px; }
+.sc-table { width: 100%; border-collapse: collapse; }
+.sc-table th { position: sticky; top: 0; z-index: 1; text-align: left; padding: 8px 10px !important; }
+.sc-table td { padding: 6px 10px !important; vertical-align: middle; }
+.sc-table .sc-n { width: 28px; color: var(--c-muted); font-weight: 600; }
+.sc-table input, .sc-table select {
+  width: 100%; height: 32px; padding: 0 9px; border: 1px solid var(--c-border-input); border-radius: 7px; font: 400 13px var(--t-font); background: #fff;
+}
+.sc-table input:focus, .sc-table select:focus { outline: none; border-color: var(--c-primary); box-shadow: 0 0 0 3px rgba(37, 84, 232, .12); }
+.sc-table .sc-tat { width: 150px; white-space: nowrap; }
+.sc-table .sc-tatnum { width: 72px; margin-right: 6px; }
+.sc-table .sc-tatunit { width: 64px; }
+@media (max-width: 640px) { .sc-table .sc-tat { width: auto; } .sc-table th:nth-child(3), .sc-table td:nth-child(3) { display: none; } }
 /* O2D Reports stat cards → one joined KPI grid (5 per row), like the KPI strip */
 .o2d-stat-grid {
   grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 0 !important; background: #fff;

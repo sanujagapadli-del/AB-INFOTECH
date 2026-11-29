@@ -2779,18 +2779,80 @@ async function getO2dStepDoersMap() {
   return map;
 }
 
+// ── O2D step settings: name, role label and TAT per step, set by the admin in
+// O2D → ⚙ → Steps & Doers (stored as JSON in app_settings 'o2d_step_cfg').
+// Until an admin saves them once, the Google Sheet's own Planned columns are
+// used as before; after that the app computes Planned itself:
+//   step 1 = order time + TAT, step N = actual of step N-1 + TAT (clock time).
+const O2D_STEP_CFG_KEY = 'o2d_step_cfg';
+const O2D_TAT_MAX_MIN = 60 * 24 * 60; // 60 days
+function tatTextToMin(t) {
+  const m = /(\d+(?:\.\d+)?)\s*(min|minute|hr|hour|h|day|d)/i.exec(String(t || ''));
+  if (!m) return null;
+  const v = Number(m[1]), u = m[2].toLowerCase();
+  return Math.round(u.startsWith('min') ? v : u.startsWith('h') ? v * 60 : v * 1440);
+}
+function tatMinToText(min) {
+  if (min === null || min === undefined || min === '') return '';
+  if (min > 0 && min % 1440 === 0) return `${min / 1440} day${min === 1440 ? '' : 's'}`;
+  if (min > 0 && min % 60 === 0) return `${min / 60} hr`;
+  return `${min} min`;
+}
+// 'YYYY-MM-DD HH:MM:SS' (the sheet's naive local time) + minutes → same format.
+function addMinutesToSheetTime(s, min) {
+  const t = Date.parse(String(s).replace(' ', 'T') + 'Z');
+  if (!Number.isFinite(t)) return '';
+  return new Date(t + min * 60000).toISOString().slice(0, 19).replace('T', ' ');
+}
+let _o2dStepCfg = null; // { at, value }
+async function getO2dStepCfg() {
+  if (_o2dStepCfg && Date.now() - _o2dStepCfg.at < 60000) return _o2dStepCfg.value;
+  let saved = null;
+  try { const raw = await getAppSetting(O2D_STEP_CFG_KEY); saved = raw ? JSON.parse(raw) : null; } catch (e) { saved = null; }
+  const steps = O2D_STEPS.map(sd => {
+    const c = (saved && saved[sd.n]) || {};
+    const tatMin = Number.isInteger(c.tatMin) ? c.tatMin : tatTextToMin(sd.tat);
+    return {
+      n: sd.n,
+      label: (typeof c.label === 'string' && c.label.trim()) || sd.label,
+      doer: typeof c.doer === 'string' ? c.doer : sd.doer,
+      tatMin, tat: tatMinToText(tatMin), defaultLabel: sd.label
+    };
+  });
+  const value = { custom: !!saved, steps };
+  _o2dStepCfg = { at: Date.now(), value };
+  return value;
+}
+
 app.get('/api/o2d-fms/step-doers', requireAuth, async (req, res) => {
   try {
-    const map = await getO2dStepDoersMap();
+    const [map, cfg] = await Promise.all([getO2dStepDoersMap(), getO2dStepCfg()]);
     const assignments = {};
     O2D_STEPS.forEach(s => { assignments[s.n] = map[s.n] || []; });
-    res.json({ assignments });
+    res.json({ assignments, steps: cfg.steps, custom: cfg.custom });
   } catch (err) { sendServerError(res, err); }
 });
 
 app.put('/api/o2d-fms/step-doers', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { assignments } = req.body; // { "1": [userId,...], "2": [...], ... }
+    const { assignments, steps } = req.body; // assignments: { "1": [userId,...] }; steps: { "1": { label, doer, tatMin } }
+    if (steps !== undefined) {
+      if (!steps || typeof steps !== 'object') return res.status(400).json({ error: 'Invalid step settings' });
+      const clean = {};
+      for (const sd of O2D_STEPS) {
+        const c = steps[sd.n];
+        if (!c) continue;
+        const tatMin = Number(c.tatMin);
+        if (!Number.isInteger(tatMin) || tatMin < 1 || tatMin > O2D_TAT_MAX_MIN) {
+          return res.status(400).json({ error: `Step ${sd.n}: TAT must be between 1 minute and 60 days` });
+        }
+        const label = String(c.label || '').trim().slice(0, 120);
+        if (!label) return res.status(400).json({ error: `Step ${sd.n}: name is required` });
+        clean[sd.n] = { label, doer: String(c.doer || '').trim().slice(0, 120), tatMin };
+      }
+      await setAppSetting(O2D_STEP_CFG_KEY, JSON.stringify(clean));
+      _o2dStepCfg = null;
+    }
     await ensureO2dStepDoersTable();
     await db.query('DELETE FROM o2d_step_doers');
     const rows = [];
@@ -2835,6 +2897,7 @@ async function readO2dOrdersFromSheet() {
   if (!O2D_SHEET_ID) return []; // no O2D sheet set yet → no orders
   {
     const stepDoersMap = await getO2dStepDoersMap();
+    const stepCfg = await getO2dStepCfg();
     const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
     let result;
     for (let attempt = 0; ; attempt++) {
@@ -2891,6 +2954,15 @@ async function readO2dOrdersFromSheet() {
         });
         return step;
       });
+      // TATs set in the app (⚙ → Steps & Doers) decide Planned once an admin has saved them.
+      if (stepCfg.custom) {
+        let base = line.timestamp;
+        line.steps.forEach((st, idx) => {
+          const tat = stepCfg.steps[idx] && stepCfg.steps[idx].tatMin;
+          st.planned = base && tat ? addMinutesToSheetTime(base, tat) : '';
+          base = st.actual || '';
+        });
+      }
       // A "No" answer (e.g. Accounts not ok, item Not Available) ends the
       // line right there — it doesn't count as clearing the step, and
       // nothing past it is expected to happen (see o.cancelled below).
@@ -2901,7 +2973,7 @@ async function readO2dOrdersFromSheet() {
       let lineCurrentStep = 0, lineCancelled = false, lineCancelledStepLabel = '';
       for (let i = 0; i < line.steps.length; i++) {
         const s = line.steps[i];
-        if (s.status === 'No') { lineCancelled = true; lineCancelledStepLabel = O2D_STEPS[i].label; break; }
+        if (s.status === 'No') { lineCancelled = true; lineCancelledStepLabel = stepCfg.steps[i].label; break; }
         if (s.status) lineCurrentStep++; else break;
       }
       line.currentStep = lineCurrentStep;
@@ -2963,7 +3035,7 @@ async function readO2dOrdersFromSheet() {
         const allDone = lineSteps.every(s => s.status);
         const actuals = lineSteps.map(s => s.actual).filter(Boolean).sort();
         const step = {
-          n: sd.n, label: sd.label, doer: sd.doer, tat: sd.tat, doers: stepDoersMap[sd.n] || [],
+          n: sd.n, label: stepCfg.steps[idx].label, doer: stepCfg.steps[idx].doer, tat: stepCfg.steps[idx].tat, doers: stepDoersMap[sd.n] || [],
           planned: lineSteps[0].planned,
           actual: allDone ? (actuals[actuals.length - 1] || '') : '',
           // Order-level steps (e.g. Accounts Yes/No) write the SAME status
@@ -2998,11 +3070,11 @@ async function readO2dOrdersFromSheet() {
       if (orderLevelCancel) {
         cancelled = true;
         currentStep = orderLevelCancel.currentStep;
-        cancelledStepLabel = O2D_STEPS[currentStep].label;
+        cancelledStepLabel = stepCfg.steps[currentStep].label;
       } else if (!activeLines.length) {
         cancelled = true;
         currentStep = GOOD_CHECK_IDX;
-        cancelledStepLabel = O2D_STEPS[GOOD_CHECK_IDX].label;
+        cancelledStepLabel = stepCfg.steps[GOOD_CHECK_IDX].label;
       } else {
         currentStep = Math.min(...activeLines.map(l => l.currentStep));
       }
@@ -5835,7 +5907,9 @@ function versionedHtml(file) {
   if (!_versionedHtml.has(file)) {
     const html = require('fs').readFileSync(path.join(__dirname, 'public', file), 'utf8');
     _versionedHtml.set(file, html.replace(/(\b(?:src|href)=")\/([\w./-]+\.(?:css|js|png|svg|webp|jpg|jpeg|ico|json))"/g,
-      (m, attr, rel) => { const v = assetVer(rel); return v ? `${attr}/${rel}?v=${v}"` : m; }));
+      (m, attr, rel) => { const v = assetVer(rel); return v ? `${attr}/${rel}?v=${v}"` : m; })
+      // scripts that load a file themselves: '/fms-flows.js?v=4' → '/fms-flows.js?v=<hash>'
+      .replace(/(['"])\/([\w./-]+\.(?:js|css))\?v=[\w.-]+\1/g, (m, q, rel) => { const v = assetVer(rel); return v ? `${q}/${rel}?v=${v}${q}` : m; }));
   }
   return _versionedHtml.get(file);
 }

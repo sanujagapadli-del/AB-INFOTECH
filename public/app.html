@@ -1683,7 +1683,7 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
         <button class="btn btn-outline btn-icon" type="button" onclick="thMenu(this)" title="O2D settings" aria-label="O2D settings" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
         <div class="th-menu" role="menu" hidden>
           <div class="th-menu-label">Admin</div>
-          <button class="btn btn-outline" id="o2dStepDoersBtn" style="display:none" role="menuitem" onclick="openStepDoersModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Step Doers</button>
+          <button class="btn btn-outline" id="o2dStepDoersBtn" style="display:none" role="menuitem" onclick="openStepDoersModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Steps &amp; Doers</button>
           <button class="btn btn-outline" id="o2dTeamGroupBtn" style="display:none" role="menuitem" onclick="openTeamGroupModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>WhatsApp Group</button>
         </div>
       </div>
@@ -2657,10 +2657,12 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
 <div class="modal-overlay" id="stepDoersModal">
   <div class="modal sdm-modal">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-      <h3 style="margin:0">⚙ O2D FMS — Step Doers</h3>
+      <h3 style="margin:0">O2D FMS — Steps &amp; Doers</h3>
       <button class="modal-close-x modal-close" onclick="closeModal('stepDoersModal')" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
-    <div style="font-size:12px;color:var(--gray-500);margin-bottom:10px">Tick = that user is a doer for that step. A step can have more than one person.</div>
+    <div class="sc-head">Steps <span>Name, role and TAT (time allowed) of each step. Planned time = previous step done + TAT.</span></div>
+    <div id="stepCfgRows" class="sc-body"></div>
+    <div class="sc-head" style="margin-top:14px">Doers <span>Tick = that user does that step. A step can have more than one person.</span></div>
     <div id="stepDoersRows" class="sdm-body"></div>
     <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="submitStepDoers()">Save</button>
   </div>
@@ -8391,9 +8393,57 @@ let _o2dAllUsersForDoers = null;
 let _o2dStepDoersMerged = false;
 async function mergeO2dStepDoersIntoDefs() {
   const r = await api('/api/o2d-fms/step-doers');
-  const assignments = (r && r.assignments) || {};
-  O2D_STEP_DEFS.forEach(sd => { sd.doers = assignments[sd.n] || []; });
+  applyO2dStepSettings(r);
   _o2dStepDoersMerged = true;
+}
+// Doers + name / role / TAT per step (⚙ → Steps & Doers) onto O2D_STEP_DEFS.
+function applyO2dStepSettings(r) {
+  const assignments = (r && r.assignments) || {};
+  const cfg = Object.fromEntries(((r && r.steps) || []).map(x => [x.n, x]));
+  O2D_STEP_DEFS.forEach(sd => {
+    sd.doers = assignments[sd.n] || [];
+    const c = cfg[sd.n];
+    if (c) { sd.label = c.label; sd.doer = c.doer; sd.tat = c.tat; sd.tatMin = c.tatMin; }
+  });
+}
+// TAT minutes ⇄ number + unit for the settings form
+const O2D_TAT_UNITS = [['min', 1], ['hr', 60], ['day', 1440]];
+function o2dTatParts(min) {
+  const m = Number(min) || 0;
+  if (m && m % 1440 === 0) return [m / 1440, 'day'];
+  if (m && m % 60 === 0) return [m / 60, 'hr'];
+  return [m || '', 'min'];
+}
+function renderO2dStepCfg(steps) {
+  const rows = (steps || []).map(st => {
+    const [num, unit] = o2dTatParts(st.tatMin);
+    return `<tr data-n="${st.n}">
+      <td class="sc-n">${st.n}</td>
+      <td><input class="sc-label" maxlength="120" value="${esc(st.label)}" placeholder="${esc(st.defaultLabel || '')}" aria-label="Step ${st.n} name"/></td>
+      <td><input class="sc-doer" maxlength="120" value="${esc(st.doer || '')}" placeholder="e.g. Accountant" aria-label="Step ${st.n} role"/></td>
+      <td class="sc-tat"><input class="sc-tatnum" type="number" min="1" step="1" inputmode="numeric" value="${esc(num)}" aria-label="Step ${st.n} TAT"/>
+        <select class="sc-tatunit" aria-label="Step ${st.n} TAT unit">${O2D_TAT_UNITS.map(([u]) => `<option value="${u}"${u === unit ? ' selected' : ''}>${u}</option>`).join('')}</select></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('stepCfgRows').innerHTML = `<table class="sc-table">
+    <thead><tr><th>#</th><th>Step name</th><th>Role / team</th><th>TAT</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+// Reads the settings form; null (and the field marked) when something is wrong.
+function readO2dStepCfg() {
+  const out = {};
+  for (const tr of document.querySelectorAll('#stepCfgRows tr[data-n]')) {
+    const n = Number(tr.dataset.n);
+    const label = tr.querySelector('.sc-label'), num = tr.querySelector('.sc-tatnum'), unit = tr.querySelector('.sc-tatunit');
+    [label, num].forEach(el => el.classList.remove('kit-invalid'));
+    if (!label.value.trim()) { label.classList.add('kit-invalid'); label.focus(); showToast(`Step ${n}: name is required`, 'error'); return null; }
+    const v = Number(num.value), mult = (O2D_TAT_UNITS.find(([u]) => u === unit.value) || [0, 1])[1];
+    const tatMin = Math.round(v * mult);
+    if (!Number.isFinite(v) || v <= 0 || !Number.isInteger(v) || tatMin > 60 * 1440) {
+      num.classList.add('kit-invalid'); num.focus(); showToast(`Step ${n}: TAT must be a whole number between 1 minute and 60 days`, 'error'); return null;
+    }
+    out[n] = { label: label.value.trim(), doer: tr.querySelector('.sc-doer').value.trim(), tatMin };
+  }
+  return out;
 }
 
 async function openStepDoersModal() {
@@ -8402,6 +8452,9 @@ async function openStepDoersModal() {
     api('/api/o2d-fms/step-doers')
   ]);
   if (Array.isArray(usersRes)) _o2dAllUsersForDoers = usersRes;
+  if (doersRes && doersRes.error) { showToast(doersRes.error, 'error'); return; }
+  applyO2dStepSettings(doersRes);
+  renderO2dStepCfg(doersRes && doersRes.steps);
   renderStepDoerMatrix('stepDoersRows', O2D_STEP_DEFS, _o2dAllUsersForDoers || [], (doersRes && doersRes.assignments) || {}, 'stepDoerCheck_');
   document.getElementById('stepDoersModal').classList.add('open');
 }
@@ -8464,14 +8517,16 @@ function filterStepDoerMatrix(containerId) {
 }
 
 async function submitStepDoers() {
+  const steps = readO2dStepCfg();
+  if (!steps) return;
   const assignments = {};
   O2D_STEP_DEFS.forEach(sd => {
     const checked = [...document.querySelectorAll(`.stepDoerCheck_${sd.n}:checked`)].map(el => Number(el.value));
     assignments[sd.n] = checked;
   });
-  const r = await api('/api/o2d-fms/step-doers', 'PUT', { assignments });
+  const r = await api('/api/o2d-fms/step-doers', 'PUT', { assignments, steps });
   if (r.error) { showToast(r.error, 'error'); return; }
-  showToast('Step doers updated!');
+  showToast('Steps and doers saved');
   closeModal('stepDoersModal');
   await mergeO2dStepDoersIntoDefs();
   // server-side order cache was invalidated too, so this re-fetch picks up the new assignments
@@ -10181,7 +10236,7 @@ function fmsFlowsReady() {
   if (window.FMS_FLOWS) return Promise.resolve(window.FMS_FLOWS);
   return new Promise((resolve, reject) => {
     const sc = document.createElement('script');
-    sc.src = '/fms-flows.js?v=4';
+    sc.src = '/fms-flows.js?v=4'; // the server swaps in the file's content hash
     sc.onload = () => resolve(window.FMS_FLOWS || []);
     sc.onerror = () => reject(new Error('Workflow did not load — check your internet / refresh'));
     document.head.appendChild(sc);
@@ -10220,6 +10275,14 @@ async function openFmsFlowModal(keys, sel) {
   _fmsFlowModalKeys = keys;
   _fmsFlowModalSel = sel || keys[0];
   try { await fmsFlowsReady(); } catch (e) { showToast(e.message, 'error'); return; }
+  if (keys.includes('o2d')) {
+    if (!_o2dStepDoersMerged) await mergeO2dStepDoersIntoDefs();
+    const of = window.FMS_FLOWS.find(x => x.key === 'o2d');
+    (of ? of.steps : []).forEach(st => {
+      const sd = O2D_STEP_DEFS.find(d => d.n === st.no);
+      if (sd) { st.name = sd.label; st.doer = stepDoerLabel(sd); st.due = sd.tat || st.due; }
+    });
+  }
   const flows = window.FMS_FLOWS.filter(x => keys.includes(x.key));
   const f = flows.find(x => x.key === _fmsFlowModalSel) || flows[0];
   if (!f) { showToast('Workflow for this FMS was not found', 'error'); return; }
