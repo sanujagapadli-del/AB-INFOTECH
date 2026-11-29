@@ -993,138 +993,9 @@ app.post('/api/upload-photo', requireAuth, async (req, res) => {
 // the xlsx library instead. Cached since it only changes when someone
 // re-uploads it.
 // ══════════════════════════════════════════════════════
-const MASTER_WORKBOOK_FILE_ID = (process.env.MASTER_WORKBOOK_FILE_ID || '').trim();
-let _masterWorkbookCache = null; // { products, dealerNames, ts }
-// Downloading this file is the slow part (~5s, mostly Drive API network
-// time, not parsing) — cache long since it's a manually re-uploaded
-// reference workbook. Deliberately NOT pre-warmed at startup: on Vercel
-// every cold container would pay that ~5s cost even for requests that never
-// touch this data at all, which made things worse, not better.
-const MASTER_WORKBOOK_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
-// Warranty (point 5) — lives in a separate "Data By Ajay" Google Sheet, tab
-// "Warranty Sheet" (Product Code / Product Name / Warranty text like "2
-// years"), keyed by the same Product Code used in the Product Master
-// workbook above (verified: identical codes/names for every row checked).
-// Matched by Product Code rather than name — exact and immune to any
-// wording drift between the two sources.
-const WARRANTY_SHEET_ID = (process.env.WARRANTY_SHEET_ID || '').trim();
-const WARRANTY_TAB = 'Warranty Sheet';
-let _warrantyMapCache = null; // { code: months }, ts
-async function getWarrantyMonthsMap() {
-  if (!WARRANTY_SHEET_ID) return {};
-  if (_warrantyMapCache && (Date.now() - _warrantyMapCache.ts) < MASTER_WORKBOOK_CACHE_TTL_MS) return _warrantyMapCache.map;
-  const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
-  // Row 1 is a title banner, row 2 is the header, data starts row 3.
-  const result = await sheetsApi.spreadsheets.values.get({
-    spreadsheetId: WARRANTY_SHEET_ID, range: `'${WARRANTY_TAB}'!A3:C`
-  });
-  const map = {};
-  (result.data.values || []).forEach(r => {
-    const code = (r[0] || '').trim();
-    const m = String(r[2] || '').match(/(\d+(?:\.\d+)?)\s*year/i);
-    if (code && m) map[code] = parseFloat(m[1]) * 12;
-  });
-  _warrantyMapCache = { map, ts: Date.now() };
-  return map;
-}
 
-async function getMasterWorkbookData() {
-  if (!MASTER_WORKBOOK_FILE_ID) return { products: [], dealerNames: [], spareParts: [], vendors: [], ts: Date.now() };
-  if (_masterWorkbookCache && (Date.now() - _masterWorkbookCache.ts) < MASTER_WORKBOOK_CACHE_TTL_MS) return _masterWorkbookCache;
-  const XLSX = require('xlsx'); // lazy — a fairly heavy lib, no reason to pay its load cost on every cold start
-  const [drive, warrantyMap] = [await getDriveClient(), await getWarrantyMonthsMap()];
-  const resp = await drive.files.get({ fileId: MASTER_WORKBOOK_FILE_ID, alt: 'media' }, { responseType: 'arraybuffer' });
-  const wb = XLSX.read(Buffer.from(resp.data), { type: 'buffer', sheets: ['2. Product Master', '3. Vendor Master', '5. Dealer Master', '8. Spare Parts Master'] });
 
-  const productSheet = wb.Sheets['2. Product Master'];
-  const productRows = productSheet ? XLSX.utils.sheet_to_json(productSheet, { header: 1, raw: false, defval: '' }) : [];
-  // Row 0 is a title banner, row 1 is the real header, data starts row 2.
-  const products = productRows.slice(2)
-    .filter(r => (r[1] || '').trim() && (r[12] || '').trim().toLowerCase() !== 'discontinued')
-    .map(r => ({
-      code: (r[0] || '').trim(),
-      name: (r[1] || '').trim(),
-      category: (r[3] || '').trim(),
-      warrantyMonths: warrantyMap[(r[0] || '').trim()] || null
-    }));
-
-  const dealerSheet = wb.Sheets['5. Dealer Master'];
-  const dealerRows = dealerSheet ? XLSX.utils.sheet_to_json(dealerSheet, { header: 1, raw: false, defval: '' }) : [];
-  const dealerNames = dealerRows.slice(2)
-    .map(r => (r[1] || '').trim())
-    .filter(Boolean);
-
-  // Spare Parts Master (point 6) — the real 396-item spare-parts catalog,
-  // separate from the small ad-hoc "Items" tab in the Service FMS sheet
-  // (which stays for one-off items not in this master list, added via
-  // "+ Add New"). Row 0 is a title banner, row 1 is the header, data
-  // starts row 2; column L (index 11) is Status, filtered the same way
-  // Product Master's discontinued flag is.
-  const spareSheet = wb.Sheets['8. Spare Parts Master'];
-  const spareRows = spareSheet ? XLSX.utils.sheet_to_json(spareSheet, { header: 1, raw: false, defval: '' }) : [];
-  const spareParts = spareRows.slice(2)
-    .filter(r => (r[1] || '').trim() && (r[11] || '').trim().toLowerCase() !== 'discontinued')
-    .map(r => ({ code: (r[0] || '').trim(), name: (r[1] || '').trim(), category: (r[4] || '').trim() }));
-
-  // Vendor Master — the Indent form's vendor dropdown (client 2026-10-21).
-  const vendorSheet = wb.Sheets['3. Vendor Master'];
-  const vendorRows = vendorSheet ? XLSX.utils.sheet_to_json(vendorSheet, { header: 1, raw: false, defval: '' }) : [];
-  const vendors = vendorRows.slice(2)
-    .filter(r => (r[1] || '').trim() && !/^(inactive|discontinued|closed)$/i.test((r[15] || '').trim()))
-    .map(r => {
-      // Contact columns feed Generate PO's vendor details ("—" = not filled).
-      const c = i => { const v = String(r[i] || '').trim(); return /^[—–-]*$/.test(v) ? '' : v; };
-      return { code: (r[0] || '').trim(), name: (r[1] || '').trim(), address: [c(7), c(6)].filter(Boolean).join(', '), gst: c(9).toUpperCase(),
-        contact: c(2) || c(4), phone: c(3) || c(5) };
-    });
-  _masterWorkbookCache = { products, dealerNames, spareParts, vendors, ts: Date.now() };
-  return _masterWorkbookCache;
-}
-
-// Product suggestions for New Order = the workbook's seed list PLUS
-// whatever product names have actually been typed into real orders since
-// (New Order's product field is free-text — this just makes a name typed
-// once show up as a suggestion next time). Deliberately separate from the
-// Price List & Catalogue table — that's for pricing/photos, not this.
-// Client 2026-11-23: "product name add dropdown me nhi aa rha" — an item added in IMS (Stock) now shows here too
-// (finished goods; spares go to the Service spare list). Names merged away in IMS (🔀 Merge) are left out.
-async function imsCatalogForDropdowns() {
-  const [items] = await withStockTable(() => db.query('SELECT item_code, description, category FROM stock_items ORDER BY description')).catch(() => [[]]);
-  const hidden = await stockMergedKeys();
-  return { items: items.filter(i => String(i.description || '').trim() && !hidden.has(stockNameKey(i.description))), hidden };
-}
-async function stockMergedKeys() {
-  const hidden = new Set();
-  const [rows] = await db.query('SELECT from_desc, into_desc, alias_keys FROM stock_item_merges').catch(() => [[]]);
-  const keep = new Set(rows.map(r => stockNameKey(r.into_desc)));
-  rows.forEach(r => {
-    hidden.add(stockNameKey(r.from_desc));
-    try { (JSON.parse(r.alias_keys || '[]') || []).forEach(k => hidden.add(k)); } catch (_) { /* old row */ }
-  });
-  keep.forEach(k => hidden.delete(k));
-  return hidden;
-}
-app.get('/api/o2d-fms/product-names', requireAuth, async (req, res) => {
-  try {
-    const [{ products }, orders, ims] = await Promise.all([
-      getMasterWorkbookData(),
-      getO2dOrders().catch(() => []),
-      imsCatalogForDropdowns().catch(() => ({ items: [], hidden: new Set() }))
-    ]);
-    const seen = new Set(products.map(p => p.name.toLowerCase())), seenKey = new Set(products.map(p => stockNameKey(p.name)));
-    const merged = products.filter(p => !ims.hidden.has(stockNameKey(p.name)));
-    const add = (name, category) => {
-      const k = stockNameKey(name);
-      if (!name || !k || seen.has(name.toLowerCase()) || seenKey.has(k) || ims.hidden.has(k)) return;
-      seen.add(name.toLowerCase()); seenKey.add(k);
-      merged.push({ name, category });
-    };
-    ims.items.filter(i => i.category !== 'spare').forEach(i => add(String(i.description).trim(), ''));
-    orders.forEach(o => (o.products || []).forEach(p => add((p.productName || '').trim(), '')));
-    res.json({ products: merged });
-  } catch (err) { sendServerError(res, err); }
-});
 
 
 function colToIdx(col) {
@@ -2879,7 +2750,6 @@ async function getO2dOrders() {
     o.videos = extras.mediaBy[o.orderNo] || [];
     if (!f) return;
     if (Number(f.discount_pct) > 0) o.discountPct = Number(f.discount_pct);
-    if (f.order_type === 'replacement') o.orderType = 'replacement';
     o.restartCount = f.restart_count || 0;
     // Shown on the Dashboard row — a restarted order comes back to every step's doer (client list 10-26 #4).
     if (o.restartCount && f.restarted_at) Object.assign(o, { restartedBy: f.restarted_by || '', restartedAt: f.restarted_at });
@@ -3735,32 +3605,8 @@ async function canAccessPriceCatalogue(req) {
 
 
 // ── Stock (company appliance stock — fans, blenders etc.) ─────────────────
-async function ensureStockTable() {
-  await db.query(`
-    CREATE TABLE IF NOT EXISTS stock_items (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      item_code VARCHAR(32) NOT NULL UNIQUE,
-      description VARCHAR(255) NOT NULL,
-      std_pack DECIMAL(10,2) DEFAULT NULL,
-      uom VARCHAR(16) NOT NULL DEFAULT 'PCS',
-      current_stock DECIMAL(12,2) NOT NULL DEFAULT 0,
-      as_of_date DATE NOT NULL,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-  `);
-}
-async function withStockTable(fn) {
-  try { return await fn(); }
-  catch (e) { if (e.code !== 'ER_NO_SUCH_TABLE') throw e; await ensureStockTable(); return await fn(); }
-}
 
 
-// Product name → match key: lower case, letters and digits only
-// ('Ceiling Fan 48"' and 'ceiling fan48' → the same key).
-function stockNameKey(name) {
-  return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 191);
-}
 
 
 // ── FMS product name → stock item, fully automatic (client, 2026-10-03:
@@ -4498,9 +4344,6 @@ app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
       lockConn.release();
     }
     if (discountPct > 0) await setO2dDiscountPct(orderNo, discountPct);
-    // New Order / Replacement (client 2026-11-20): a replacement is not a sale in Gross Profit.
-    const isRepl = req.body.orderType === 'replacement';
-    if (isRepl) await setO2dOrderType(orderNo, 'replacement');
 
     // Team-group heads-up so everyone knows to check the dashboard. Fire-
     // and-forget: the order is already safely saved by this point, and
@@ -4526,7 +4369,7 @@ app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
           ? `\n\nTotal: ${inr(total)}\nCD ${discountPct}%: −${inr(total * discountPct / 100)}\n💰 *Net Amount: ${inr(total * (1 - discountPct / 100))}*`
           : `\n\n💰 *Total Amount: ${inr(total)}*`) : '');
         sendWhatsAppInBackground(group.id,
-          `${isRepl ? '♻ REPLACEMENT\n' : ''}New order received\nPlease check the order.\n\n` +
+          `New order received\nPlease check the order.\n\n` +
           `Order ID: ${orderNo}\nDealer / Customer Name: ${counterName}\n\n${productLines}\n\n` +
           `Order By : ${orderBy || '—'}\nOrder Form Filled By: ${req.session.name || '—'}\n\n` +
           `Please check the order and complete the next steps right away.`,
@@ -5178,21 +5021,6 @@ async function setO2dDiscountPct(orderNo, pct) {
     `INSERT INTO o2d_order_flags (order_no, discount_pct) VALUES (?,?) ON DUPLICATE KEY UPDATE discount_pct=VALUES(discount_pct)`,
     [orderNo, pct || null]));
 }
-async function setO2dOrderType(orderNo, type) {
-  await withO2dOrderTables(() => db.query(
-    `INSERT INTO o2d_order_flags (order_no, order_type) VALUES (?,?) ON DUPLICATE KEY UPDATE order_type=VALUES(order_type)`,
-    [orderNo, type === 'replacement' ? 'replacement' : null]));
-}
-// New Order / Replacement changed later (older orders, or picked wrong on the form).
-app.post('/api/o2d-fms/order/:orderNo/type', requireAuth, async (req, res) => {
-  try {
-    if (!(await canEditO2dOrder(req))) return res.status(403).json({ error: 'Only Admin / PC / O2D step doer can change this' });
-    const type = req.body.orderType === 'replacement' ? 'replacement' : '';
-    await setO2dOrderType(String(req.params.orderNo).slice(0, 64), type);
-    await bumpSheetVer('o2d').catch(() => {});
-    res.json({ success: true, orderType: type });
-  } catch (err) { sendServerError(res, err); }
-});
 // Set / change it later (older orders, or forgotten on the form): anyone who may control the order.
 app.post('/api/o2d-fms/order/:orderNo/discount', requireAuth, async (req, res) => {
   try {

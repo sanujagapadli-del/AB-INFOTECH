@@ -11,7 +11,7 @@ window.FMS_FLOWS = [
   summary: 'Dealer order → accounts OK → stock check → bill → goods takeout → loading. Each product line moves separately.',
   start: {
     who: 'Any logged-in user ("+ New Order"), unless the form is blocked',
-    fill: ['Dealer — must be picked from the list (Tally debtors + Dealer Master); typing only searches', 'At least 1 product, qty > 0 (rate optional, not negative)', 'CD / Discount % between 0 and 50', 'Order Type: 📦 New Order / ♻ Replacement (default New Order)'],
+    fill: ['Dealer — must be picked from the list (Tally debtors + Dealer Master); typing only searches', 'At least 1 product, qty > 0 (rate optional, not negative)', 'CD / Discount % between 0 and 50'],
     notes: ['For a new dealer, add them to Dealer Master first', 'Rate below ₹20 and qty above 100 → "Are qty and rate swapped?"', 'Another order from the same dealer within 30 min → "Create a new order anyway?"', 'Ord-NNNN number; Old / New Counter is set automatically', '♻ Replacement order: not counted as a sale in Gross Profit / Salesman P&L (shown separately in GP Dealer-wise); can be changed later with ✏️ in order details', 'Team WhatsApp group gets "New order received" (items, total, CD, net)'],
   },
   steps: [

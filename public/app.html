@@ -2427,14 +2427,6 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
         <button type="button" class="btn btn-outline btn-sm" onclick="goToO2dOrderStep1()">← Back</button>
         <span style="font-size:13px;font-weight:700;color:var(--gray-800)" id="noStep2DealerName"></span>
       </div>
-      <div class="form-group">
-        <label>Order Type <span style="color:var(--color-danger)">*</span></label>
-        <div style="display:flex;gap:8px">
-          <label style="flex:1;display:flex;align-items:center;gap:6px;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;cursor:pointer;margin:0"><input type="radio" name="noOrderType" value="new" checked style="width:auto;margin:0"/> 📦 New Order</label>
-          <label style="flex:1;display:flex;align-items:center;gap:6px;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;cursor:pointer;margin:0"><input type="radio" name="noOrderType" value="replacement" style="width:auto;margin:0"/> ♻ Replacement</label>
-        </div>
-        <div style="font-size:11px;color:var(--gray-500);margin-top:3px">A replacement amount is not counted as a sale in Gross Profit</div>
-      </div>
       <div class="form-group" id="noBackDateWrap" style="display:none">
         <label>Order Date <span style="font-weight:400;color:var(--gray-500)">(Admin only · use a past date to enter an old bill, otherwise blank = today)</span></label>
         <input type="date" id="noBackDate" style="width:100%;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box"/>
@@ -2452,16 +2444,7 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
         </div>
         <div class="form-group">
           <label>Order By</label>
-          <select id="noOrderBy" onchange="onNoOrderByChange()" style="width:100%;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box;background:var(--surface)">
-            <option value="">-- Select --</option>
-            <option>Rohit</option>
-            <option>Giridhari</option>
-            <option>Krishna</option>
-            <option>SC CRR</option>
-            <option>SC NBD</option>
-            <option value="__other__">+ Add New Sales Person</option>
-          </select>
-          <input type="text" id="noOrderByOther" placeholder="Enter sales person name" style="display:none;width:100%;padding:9px 12px;margin-top:6px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box"/>
+          <input type="text" id="noOrderBy" maxlength="120" placeholder="Name of the person who took the order" style="width:100%;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box"/>
         </div>
         <div class="form-group">
           <label>Payment Terms</label>
@@ -2482,7 +2465,7 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
           <label>Channel (Freight / Rent)</label>
           <select id="noChannel" onchange="onNoChannelChange()" style="width:100%;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box;background:var(--surface)">
             <option value="">-- Select --</option>
-            <option>Ajay Marketing</option>
+            <option>AB Infotech</option>
             <option>Salesman will Deliver</option>
             <option>Dealer</option>
             <option>50:50</option>
@@ -2523,8 +2506,7 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
       </div>
 
       <div style="font-size:11px;font-weight:700;color:var(--gray-400);text-transform:uppercase;letter-spacing:.5px;margin:16px 0 4px">Products</div>
-      <div style="font-size:11.5px;color:var(--gray-400);margin-bottom:8px">Not in the list? Type the new product name here.</div>
-      <datalist id="noProductNameList"></datalist>
+      <div style="font-size:11.5px;color:var(--gray-400);margin-bottom:8px">Type the product name.</div>
       <div id="noProductRows" oninput="o2dNoTotal()"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <button type="button" class="btn btn-outline btn-sm" onclick="addO2dProductRow()">+ Add Product</button>
@@ -5872,8 +5854,6 @@ const FMS_WRITE_KEYS = [['/api/o2d-fms', 'o2d']];
 // empties it, and a click on a Refresh / 🔄 button always fetches fresh.
 // Another user's change shows up at the latest after the window (60 s).
 const API_REUSE = [
-  // Product names hardly change: 5 min, like dd-lists.
-  [/^\/api\/o2d-fms\/product-names(\?|$)/, 300000],
   [/^\/api\/o2d-fms(\/|\?|$)/, 60000],
   [/^\/api\/(dashboard|approvals\/count|transfers\/count|users\/roster)(\?|$)/, 60000],
   [/^\/api\/dd-lists(\?|$)/, 300000]
@@ -8589,7 +8569,7 @@ function addO2dProductRow() {
   row.id = `noProductRow_${id}`;
   row.style.cssText = 'display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 20px;gap:6px;margin-bottom:8px;align-items:center';
   row.innerHTML = `
-    <input type="text" placeholder="Product Name *" id="noProdName_${id}" list="noProductNameList" oninput="onO2dProductNameChanged(${id})" style="min-width:0;padding:9px 10px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box"/>
+    <input type="text" placeholder="Product Name *" id="noProdName_${id}" autocomplete="off" oninput="onO2dProductNameChanged(${id})" style="min-width:0;padding:9px 10px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box"/>
     <input type="number" placeholder="Rate" id="noProdRate_${id}" style="min-width:0;padding:9px 8px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box"/>
     <input type="number" placeholder="Qty *" id="noProdQty_${id}" style="min-width:0;padding:9px 8px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box"/>
     <button type="button" onclick="removeO2dProductRow(${id})" style="border:none;background:none;color:var(--gray-400);cursor:pointer;font-size:16px;padding:0;flex-shrink:0">✕</button>`;
@@ -8658,26 +8638,18 @@ function onNoChannelChange() {
   other.style.display = isOther ? 'block' : 'none';
   if (isOther) other.focus(); else other.value = '';
 }
-function onNoOrderByChange() {
-  const isOther = document.getElementById('noOrderBy').value === '__other__';
-  const other = document.getElementById('noOrderByOther');
-  other.style.display = isOther ? 'block' : 'none';
-  if (isOther) other.focus(); else other.value = '';
-}
 
 function openNewO2dOrderModal() {
   if (formBlocked('form-o2d-order')) return;
   document.getElementById('newO2dOrderErr').style.display = 'none';
   document.getElementById('noCounterName').value = '';
   ['noArea','noOrderBy','noPaymentTerms','noWhenToSend','noDateToSend','noRemark','noDiscPct'].forEach(id => document.getElementById(id).value = '');
-  document.querySelectorAll('input[name="noOrderType"]').forEach(r => { r.checked = r.value === 'new'; });
   document.getElementById('noChannel').value = '';
   document.getElementById('noChannelOther').value = '';
   document.getElementById('noChannelOther').style.display = 'none';
   document.getElementById('noPaymentTermsSel').value = '';
   document.getElementById('noPaymentTerms').style.display = 'none';
-  document.getElementById('noOrderByOther').value = '';
-  document.getElementById('noOrderByOther').style.display = 'none';
+  document.getElementById('noOrderBy').value = (ME && ME.name) || '';
   document.getElementById('noCounterType').value = 'Old Counter';
   document.getElementById('noDeliverByTransport').value = 'No';
   document.getElementById('noMakePI').value = 'No';
@@ -8691,7 +8663,6 @@ function openNewO2dOrderModal() {
   document.getElementById('newO2dOrderModal').classList.add('open');
   goToO2dOrderStep1();
   loadO2dCounterNames();
-  loadO2dProductNames();
   loadO2dDealers(false); // cached — instant if the Dealers tab's already been opened this session
   loadO2dOrderHistoryForRates(false);
 }
@@ -8755,15 +8726,6 @@ async function loadO2dCounterNames() {
   document.getElementById('noCounterNameList').innerHTML = _o2dCounterNames.map(n => `<option value="${n.replace(/"/g,'&quot;')}">`).join('');
 }
 
-let _o2dProductNames = null; // cached across modal opens — Product Master workbook rarely changes
-async function loadO2dProductNames() {
-  if (!_o2dProductNames || !_o2dProductNames.length) {
-    const r = await api('/api/o2d-fms/product-names').catch(() => null);
-    _o2dProductNames = r && Array.isArray(r.products) && r.products.length ? r.products : null; // not kept when it failed
-    if (!_o2dProductNames) return;
-  }
-  document.getElementById('noProductNameList').innerHTML = _o2dProductNames.map(p => `<option value="${p.name.replace(/"/g,'&quot;')}">`).join('');
-}
 
 // Case-insensitive exact match first, else the closest partial match — same
 // dealer-merge data (debtors sheet + o2d_dealers + order history) already
@@ -8813,7 +8775,7 @@ async function submitNewO2dOrder() {
     counterType: document.getElementById('noCounterType').value,
     counterName,
     area: document.getElementById('noArea').value.trim(),
-    orderBy: document.getElementById('noOrderBy').value === '__other__' ? document.getElementById('noOrderByOther').value.trim() : document.getElementById('noOrderBy').value,
+    orderBy: document.getElementById('noOrderBy').value.trim(),
     paymentTerms: document.getElementById('noPaymentTermsSel').value === '__other__' ? document.getElementById('noPaymentTerms').value.trim() : document.getElementById('noPaymentTermsSel').value,
     channel: document.getElementById('noChannel').value === '__other__' ? document.getElementById('noChannelOther').value.trim() : document.getElementById('noChannel').value,
     deliverByTransport: document.getElementById('noDeliverByTransport').value,
@@ -8822,7 +8784,6 @@ async function submitNewO2dOrder() {
     dateToSend: document.getElementById('noDateToSend').value,
     remark: document.getElementById('noRemark').value.trim(),
     discountPct: document.getElementById('noDiscPct').value.trim(),
-    orderType: (document.querySelector('input[name="noOrderType"]:checked') || {}).value === 'replacement' ? 'replacement' : 'new',
     orderDate: ME.role === 'admin' ? document.getElementById('noBackDate').value : '',
     products
   };
@@ -9318,7 +9279,7 @@ function renderO2dDetailBody(o, hideProgress) {
     </div>` : '')
     + `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;font-weight:700;padding:7px 0 0;color:var(--gray-700)">
       <span>Total — ${totalQty} pcs${liveProducts.length < (o.products || []).length ? ` <span style="font-weight:500;color:var(--gray-400)">(excluding Not Available)</span>` : ''}</span>
-      <span style="display:flex;align-items:center;gap:8px">${canEditDisc ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" onclick="o2dSetOrderType('${jsArg(o.orderNo)}', ${o.orderType === 'replacement' ? 0 : 1})" title="Switch between New Order / Replacement">${o.orderType === 'replacement' ? '♻ Replacement ✏️' : '📦 New Order ✏️'}</button>` : o.orderType === 'replacement' ? '<span style="font-size:11px;color:var(--color-warning-text)">♻ Replacement</span>' : ''}${canEditDisc ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" onclick="o2dSetDiscount('${jsArg(o.orderNo)}', ${discPct})">${discPct ? `CD ${discPct}% ✏️` : '+ CD %'}</button>` : ''}${totalAmount ? inr(totalAmount) : '—'}</span>
+      <span style="display:flex;align-items:center;gap:8px">${canEditDisc ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" onclick="o2dSetDiscount('${jsArg(o.orderNo)}', ${discPct})">${discPct ? `CD ${discPct}% ✏️` : '+ CD %'}</button>` : ''}${totalAmount ? inr(totalAmount) : '—'}</span>
     </div>`;
 
   const itemsBlockHtml = showItemsInAction ? '' : `
@@ -9550,7 +9511,6 @@ function o2dOpenAdminEdit(orderNo) {
   if (!ME || ME.role !== 'admin') return;
   const o = o2dData.find(x => x.orderNo === orderNo);
   if (!o) { showToast('Order not found — please refresh', 'error'); return; }
-  loadO2dProductNames();
   const L = t => `<div style="font-size:11.5px;font-weight:700;color:var(--gray-600);margin:8px 0 4px">${t}</div>`;
   const IN = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px';
   const lines = (o.products || []).filter(p => !p.cancelled);
@@ -9601,12 +9561,6 @@ async function o2dSaveAdminEdit(orderNo) {
   if (!res || res.error) { showToast((res && res.error) || 'Could not save', 'error'); return; }
   closeModal('o2dAdminEditModal');
   o2dReloadAfterControl(`✅ ${orderNo} updated`);
-}
-async function o2dSetOrderType(orderNo, toRepl) {
-  if (!await uiConfirm(toRepl ? `Mark ${orderNo} as ♻ Replacement? Its amount will not be counted as a sale in Gross Profit.` : `Mark ${orderNo} as 📦 New Order (sale)?`)) return;
-  const res = await api(`/api/o2d-fms/order/${encodeURIComponent(orderNo)}/type`, 'POST', { orderType: toRepl ? 'replacement' : 'new' });
-  if (res.error) { showToast(res.error, 'error'); return; }
-  o2dReloadAfterControl(toRepl ? '♻ Marked as Replacement' : '📦 Marked as New Order');
 }
 async function o2dSetDiscount(orderNo, cur) {
   const v = await uiPrompt('CD / Discount % (0 = no discount)', cur ? String(cur) : '');
@@ -9727,7 +9681,7 @@ async function o2dRestartOrder(orderNo) {
 const O2D_IE_INPUT = 'font-size:12.5px;padding:6px 8px;border:1.5px solid var(--gray-200);border-radius:8px;background:var(--surface);min-width:0;box-sizing:border-box;width:100%';
 function o2dItemEditorRowHtml(p) {
   return `<div class="o2d-ie-row" data-row="${p ? p.row : ''}" style="display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,.8fr) 22px;gap:6px;margin-bottom:6px;align-items:center">
-      <input list="noProductNameList" class="ie-name" value="${p ? esc(p.productName) : ''}" placeholder="${p ? 'Product' : 'New product'}" style="${O2D_IE_INPUT}"/>
+      <input autocomplete="off" class="ie-name" value="${p ? esc(p.productName) : ''}" placeholder="${p ? 'Product' : 'New product'}" style="${O2D_IE_INPUT}"/>
       <input type="number" class="ie-rate" value="${p ? esc(p.rate) : ''}" placeholder="Rate" min="0" step="any" style="${O2D_IE_INPUT}"/>
       <input type="number" class="ie-qty" value="${p ? esc(p.qty) : ''}" placeholder="Qty" min="0" step="1" style="${O2D_IE_INPUT}"/>
       ${p ? '<span></span>' : `<button type="button" onclick="this.parentElement.remove()" style="border:none;background:none;color:var(--gray-400);cursor:pointer;font-size:15px;padding:0">✕</button>`}
@@ -9736,7 +9690,7 @@ function o2dItemEditorRowHtml(p) {
 function o2dItemEditorHtml(o) {
   if (!o2dIsStepDoer(4)) return '';
   const lines = (o.products || []).filter(p => !p.cancelled && p.currentStep === 3);
-  return `<details id="o2dItemEditor_${esc(o.orderNo)}" ontoggle="if(this.open)loadO2dProductNames()" style="background:var(--surface);border-radius:10px;padding:8px 10px;margin-bottom:12px">
+  return `<details id="o2dItemEditor_${esc(o.orderNo)}" style="background:var(--surface);border-radius:10px;padding:8px 10px;margin-bottom:12px">
       <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--color-primary)">✏️ Change Items (product / rate / qty)</summary>
       <div style="font-size:11px;color:var(--gray-500);margin:6px 0 8px">Qty 0 = remove item · you can also add a new item</div>
       <div class="o2d-ie-rows">${lines.map(o2dItemEditorRowHtml).join('')}</div>
