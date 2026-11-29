@@ -7317,15 +7317,6 @@ async function renderO2dReportsView() {
           <label>To</label>
           <input type="date" id="o2dReportsToInput" value="${o2dReportsTo}"/>
         </div>
-        <button class="btn btn-primary" onclick="applyO2dReportsRange()">Generate</button>
-        <div class="tab-group" id="o2dReportsQuickTabs" style="margin-left:auto">
-          <div class="tab" onclick="quickO2dReportsRange('today',this)">Today</div>
-          <div class="tab" onclick="quickO2dReportsRange('yday',this)">Yesterday</div>
-          <div class="tab" onclick="quickO2dReportsRange('thisweek',this)">This Week</div>
-          <div class="tab" onclick="quickO2dReportsRange('week',this)">Last 7 Days</div>
-          <div class="tab active" onclick="quickO2dReportsRange('month',this)">This Month</div>
-          <div class="tab" onclick="quickO2dReportsRange('all',this)">All Time</div>
-        </div>
       </div>
       <div id="o2dReportsBody"></div>
     </div>`;
@@ -7335,21 +7326,6 @@ async function renderO2dReportsView() {
 function applyO2dReportsRange() {
   o2dReportsFrom = document.getElementById('o2dReportsFromInput').value;
   o2dReportsTo = document.getElementById('o2dReportsToInput').value;
-  document.querySelectorAll('#o2dReportsQuickTabs .tab').forEach(t => t.classList.remove('active'));
-  renderO2dReportsBody();
-}
-
-function quickO2dReportsRange(kind, el) {
-  document.querySelectorAll('#o2dReportsQuickTabs .tab').forEach(t => t.classList.remove('active'));
-  if (el) el.classList.add('active');
-  const now = new Date();
-  if (kind === 'today') { o2dReportsFrom = o2dReportsFmtDate(now); o2dReportsTo = o2dReportsFmtDate(now); }
-  else if (kind === 'yday' || kind === 'thisweek') { [o2dReportsFrom, o2dReportsTo] = datePresetRange(kind); }
-  else if (kind === 'week') { const d = new Date(now); d.setDate(d.getDate() - 6); o2dReportsFrom = o2dReportsFmtDate(d); o2dReportsTo = o2dReportsFmtDate(now); }
-  else if (kind === 'month') { o2dReportsFrom = o2dReportsFmtDate(new Date(now.getFullYear(), now.getMonth(), 1)); o2dReportsTo = o2dReportsFmtDate(now); }
-  else if (kind === 'all') { o2dReportsFrom = ''; o2dReportsTo = ''; }
-  document.getElementById('o2dReportsFromInput').value = o2dReportsFrom;
-  document.getElementById('o2dReportsToInput').value = o2dReportsTo;
   renderO2dReportsBody();
 }
 
@@ -10352,7 +10328,9 @@ function datePresetRange(k) {
   return null;
 }
 // [from input, to input, what reloads that page]
-const DATE_PRESET_PAIRS = [['pcDateFrom', 'pcDateTo', 'onPCFilterChange'], ['tasksDateFrom', 'tasksDateTo', 'filterTasks']];
+// [from input, to input, function that reloads with the new range] — ui-kit.js turns each pair into one range picker.
+const DATE_PRESET_PAIRS = [['pcDateFrom', 'pcDateTo', 'onPCFilterChange'], ['tasksDateFrom', 'tasksDateTo', 'filterTasks'],
+  ['o2dReportsFromInput', 'o2dReportsToInput', 'applyO2dReportsRange']];
 function datePresetApply(fromId, toId, fn, k) {
   const r = datePresetRange(k), f = document.getElementById(fromId), t = document.getElementById(toId);
   if (!r || !f || !t) return;

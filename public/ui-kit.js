@@ -214,7 +214,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     if (chips) chips.style.display = 'none';
     else { const ph = document.createElement('div'); ph.dataset.dp = fromId; ph.hidden = true; tb.insertAdjacentElement('afterend', ph); }
     // "Sab dates" (clear) only where the page itself had a Clear / All button.
-    const allowEmpty = ['tasksDateFrom', 'pcDateFrom', 'pettyFrom', 'pcfuFrom'].includes(fromId);
+    const allowEmpty = ['tasksDateFrom', 'pcDateFrom', 'o2dReportsFromInput'].includes(fromId); // O2D Reports had "All Time"
 
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'kit-range';
@@ -237,7 +237,9 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     f.tabIndex = t.tabIndex = -1;
 
     const paint = () => {
-      const a = getV(f), b = getV(t), p = presetFor(a, b);
+      // the preset the user clicked wins while its range still matches (Last 7 days = This week on a Sunday)
+      const a = getV(f), b = getV(t), chosen = PRESETS.find(x => x.k === btn.dataset.pk);
+      const p = chosen && chosen.range()[0] === a && chosen.range()[1] === b ? chosen : presetFor(a, b);
       btn.innerHTML = `${CAL_SVG}${p ? `<span class="kit-range-tag">${esc(p.label)}</span>` : ''}<span class="kit-range-txt">${esc(rangeText(a, b))}</span>${CARET_SVG}`;
       btn.title = a || b ? `${dmy(a) || '…'} → ${dmy(b) || '…'}` : 'Select a date range';
     };
@@ -246,7 +248,8 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     f.addEventListener('change', paint); t.addEventListener('change', paint);
     paint();
 
-    const commit = (a, b) => {
+    const commit = (a, b, pk) => {
+      btn.dataset.pk = pk || '';
       if (a && b && a > b) [a, b] = [b, a];
       const changed = a !== getV(f) || b !== getV(t);
       setV(f, a); setV(t, b); paint(); closePop();
@@ -256,14 +259,15 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     };
     btn.addEventListener('click', () => {
       if (openPop && openPop.anchor === btn) { closePop(); return; }
-      openRangePop(btn, getV(f), getV(t), allowEmpty, commit);
+      openRangePop(btn, getV(f), getV(t), allowEmpty, commit, btn.dataset.pk);
     });
   }
 
-  function openRangePop(anchor, a0, b0, allowEmpty, commit) {
+  function openRangePop(anchor, a0, b0, allowEmpty, commit, pk) {
     const el = document.createElement('div');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Date range');
-    const cur = presetFor(a0, b0);
+    const pick = PRESETS.find(x => x.k === pk);
+    const cur = pick && pick.range()[0] === a0 && pick.range()[1] === b0 ? pick : presetFor(a0, b0);
     el.innerHTML = `<div class="kit-rp">
       <div class="kit-rp-presets">${PRESETS.map(p => `<button type="button" data-k="${p.k}" class="${cur && cur.k === p.k ? 'on' : ''}">${esc(p.label)}</button>`).join('')}${allowEmpty ? '<button type="button" data-k="clear">All dates</button>' : ''}</div>
       <div class="kit-rp-main">
@@ -285,7 +289,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
       if (!k) return;
       if (k === 'clear') return commit('', '');
       const r = PRESETS.find(p => p.k === k).range();
-      commit(r[0], r[1]); // one click and done
+      commit(r[0], r[1], k); // one click and done
     });
     const typed = inp => {
       const d = inp.value.replace(/\D/g, '').slice(0, 8);
