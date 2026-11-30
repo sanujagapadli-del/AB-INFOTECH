@@ -1,4 +1,4 @@
-/* AB INFOTECH — UI kit (2026-10-31). Loaded with `defer` after app.html's inline
+/* Genosub — UI kit (2026-10-31). Loaded with `defer` after app.html's inline
    script. Pure progressive enhancement: native inputs/selects/tables stay in the
    DOM with the same ids, values and onchange handlers, so no business code
    changes. Three parts:

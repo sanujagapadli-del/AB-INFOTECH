@@ -1,4 +1,4 @@
-/* AB INFOTECH — theme helpers (2026-11-28), paired with theme.css.
+/* Genosub — theme helpers (2026-11-28), paired with theme.css.
    Breadcrumb, page titles, the top-bar "+ New" button, avatar initials and
    empty sidebar sections. Reads app state only; never changes data. */
 (function () {

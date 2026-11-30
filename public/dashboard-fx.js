@@ -1,4 +1,4 @@
-/* AB INFOTECH Task Manager — Dashboard effects (2026-10-27).
+/* Genosub Task Manager — Dashboard effects (2026-10-27).
    Presentation only: watches what the app renders on #page-dashboard and
    animates it. No API calls, no data changes, no app functions rewritten.
    Loaded once from app.html with <script src="/dashboard-fx.js" defer>.

@@ -1,4 +1,4 @@
-/* AB INFOTECH Task Manager — card numbers count up from 0 on every page (client 2026-10-27:
+/* Genosub Task Manager — card numbers count up from 0 on every page (client 2026-10-27:
    "jha jha cards and numbers hai vo 0 se badhte hue hi aana chahiye").
    Presentation only. Watches what pages render and, for a big stand-alone
    number on a card (₹50,18,451 · 638 · 70.7%), counts it up from 0 the first

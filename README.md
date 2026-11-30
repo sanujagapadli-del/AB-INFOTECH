@@ -1,4 +1,4 @@
-# AB INFOTECH — Task Manager + O2D
+# Genosub — Task Manager + O2D
 
 Dashboard, All Tasks (delegation + checklist), Approvals and the O2D
 (Order to Dispatch) system, with Users / Access and Profile.

@@ -1,9 +1,9 @@
-// AB INFOTECH service worker (doer audit 2026-10-27).
+// Genosub service worker (doer audit 2026-10-27).
 // Deliberately small: when there is no internet, opening the app shows a
 // friendly offline page instead of the browser's error. Nothing else is
 // cached — the app and every API call always come fresh from the server, so a
 // deploy can never leave someone on an old version.
-const CACHE = 'abinfotech-offline-v1';
+const CACHE = 'genosub-offline-v1';
 const OFFLINE_URL = '/offline.html';
 
 self.addEventListener('install', e => {

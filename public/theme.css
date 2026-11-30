@@ -1,4 +1,4 @@
-/* AB INFOTECH — app theme (matches the Genosub Business OS screens).
+/* Genosub — app theme (matches the Genosub Business OS screens).
    Linked after ds.css, so it only overrides older styles. Every design value
    lives in :root below — change it there. Pair file: theme.js.
    Remove both <link>/<script> lines in app.html to get the old look back. */
@@ -43,14 +43,14 @@
 
   /* sidebar */
   --sb-w: 220px;
-  --sb-grad: linear-gradient(180deg, #0B3A6B 0%, #0C4D79 45%, #0E7C86 100%);
+  --sb-grad: linear-gradient(180deg, #000F54 0%, #0A2466 50%, #10506F 100%);
   --sb-text: #FFFFFF;
   --sb-sub: rgba(255, 255, 255, .7);
   --sb-section: rgba(255, 255, 255, .55);
   --sb-count: rgba(255, 255, 255, .6);
   --sb-active-bg: rgba(255, 255, 255, .14);
   --sb-hover-bg: rgba(255, 255, 255, .08);
-  --sb-active-icon: #5EEAD4;
+  --sb-active-icon: #7FD0C4;
   --sb-sub-active: #FCD34D;
 
   /* components */
@@ -101,12 +101,13 @@ body {
   padding: 14px 14px 12px !important; border-bottom: 1px solid rgba(255, 255, 255, .08) !important; min-height: 0 !important;
 }
 .th-brand-mark {
-  width: 34px; height: 34px; flex: none; border-radius: 50%; background: #fff;
+  width: 34px; height: 34px; flex: none; border-radius: 8px; background: none;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .14);
   display: flex; align-items: center; justify-content: center; overflow: hidden;
 }
-.th-brand-mark img { width: 26px; height: 26px; object-fit: contain; }
+.th-brand-mark img { width: 34px; height: 34px; display: block; }
 .th-brand-text { min-width: 0; white-space: nowrap; overflow: hidden; }
-.th-brand-text b { display: block; color: #fff; font: 600 14px/1.2 var(--t-font); }
+.th-brand-text b { display: block; color: #fff; font: 700 16px/1.15 var(--t-font); letter-spacing: -.01em; }
 .th-brand-text small { display: block; color: rgba(255, 255, 255, .6); font: 400 11px/1.3 var(--t-font); margin-top: 1px; }
 
 .sidebar .nav { padding: 8px 10px 12px !important; }

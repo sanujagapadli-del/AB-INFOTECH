@@ -428,7 +428,7 @@ function delegationEmailHtml({ assigneeName, assignerName, desc, dueDate, priori
         ${remarks ? `<tr><td style="padding:8px;background:#f0f4f8;"><b>Remarks</b></td><td style="padding:8px;">${remarks}</td></tr>` : ''}
       </table>
       <a href="${appUrl}" style="display:inline-block;background:#1976d2;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-weight:600;">Open Task Manager</a>
-      <p style="color:#777;font-size:12px;margin-top:30px;">This is an automated email from AB INFOTECH Task Manager.</p>
+      <p style="color:#777;font-size:12px;margin-top:30px;">This is an automated email from Genosub Task Manager.</p>
     </div>
   </div>`;
 }
@@ -2754,7 +2754,7 @@ app.post('/api/o2d-fms/team-group/test', requireAuth, requireAdmin, async (req, 
     const raw = await getAppSetting(O2D_TEAM_GROUP_SETTING);
     const group = raw ? JSON.parse(raw) : null;
     if (!group || !group.id) return res.status(400).json({ error: 'No team group selected yet' });
-    await sendWhatsApp(group.id, '✅ AB INFOTECH Task Manager: new-order alerts will be posted in this group.');
+    await sendWhatsApp(group.id, '✅ Genosub Task Manager: new-order alerts will be posted in this group.');
     res.json({ success: true });
   } catch (err) { sendWhatsAppError(res, err); }
 });

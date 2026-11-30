@@ -4,13 +4,14 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
 <link rel="manifest" href="/manifest.json"/>
-<meta name="theme-color" content="#1A3FC7"/>
-<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<meta name="theme-color" content="#000F54"/>
+<link rel="apple-touch-icon" href="/genosub-apple-touch.png"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="mobile-web-app-capable" content="yes"/>
-<meta name="apple-mobile-web-app-title" content="AB INFOTECH"/>
-<title>AB INFOTECH Task Manager</title>
-<link rel="icon" type="image/png" href="/logo-mark-sm.png"/>
+<meta name="apple-mobile-web-app-title" content="Genosub"/>
+<title>Genosub Task Manager</title>
+<link rel="icon" type="image/svg+xml" href="/genosub-mark.svg"/>
+<link rel="icon" type="image/png" href="/genosub-mark-96.png"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" id="chartJsTag" defer></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
@@ -1238,8 +1239,8 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
 ══════════════════════════════════════ -->
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-logo th-brand" onclick="navigate('dashboard',document.getElementById('nav-dashboard'))" style="cursor:pointer">
-    <div class="th-brand-mark"><img src="/logo-mark-sm.png" alt="AB INFOTECH"/></div>
-    <div class="th-brand-text"><b>AB INFOTECH</b><small>Task Manager · O2D</small></div>
+    <div class="th-brand-mark"><img src="/genosub-mark.svg" alt="Genosub"/></div>
+    <div class="th-brand-text"><b>Genosub</b><small>Task Manager</small></div>
   </div>
   <nav class="nav">
     <div class="nav-item active" onclick="navigate('dashboard',this)" id="nav-dashboard">
@@ -2461,7 +2462,7 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
           <label>Channel (Freight / Rent)</label>
           <select id="noChannel" onchange="onNoChannelChange()" style="width:100%;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box;background:var(--surface)">
             <option value="">-- Select --</option>
-            <option>AB Infotech</option>
+            <option>Genosub</option>
             <option>Salesman will Deliver</option>
             <option>Dealer</option>
             <option>50:50</option>
@@ -2925,7 +2926,7 @@ async function init() {
       navigate(savedPage, savedNavEl);
     } else {
       loadDashboard();
-      document.title = 'Dashboard · AB INFOTECH';
+      document.title = 'Dashboard · Genosub';
       try { history.replaceState({ page: 'dashboard' }, '', '#/dashboard'); } catch (e) {}
       _navHistoryStarted = true;
     }
@@ -3240,7 +3241,7 @@ function navigate(page, el) {
   if (page==='o2d-fms') loadO2dFmsList();
   localStorage.setItem('lastPage', page);
   // Own URL + tab title per page; Back / Forward walk the pages (doer audit 2026-10-27).
-  document.title = `${pageTitles[page] || page} · AB INFOTECH`;
+  document.title = `${pageTitles[page] || page} · Genosub`;
   if (!_navFromHistory && location.hash !== '#/' + page) {
     try { history[_navHistoryStarted ? 'pushState' : 'replaceState']({ page }, '', '#/' + page); } catch (e) {}
   }
@@ -8167,7 +8168,7 @@ async function buildDealerStatementPdf() {
   const pw = doc.internal.pageSize.getWidth();
   const bal = b => `${pdfAmt(Math.abs(b))} ${b < 0 ? 'Cr' : 'Dr'}`;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
-  doc.text('AB INFOTECH', pw / 2, 15, { align: 'center' });
+  doc.text('GENOSUB', pw / 2, 15, { align: 'center' });
   doc.setFontSize(11);
   doc.text('Statement of Account', pw / 2, 21, { align: 'center' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
@@ -8257,7 +8258,7 @@ async function sendDealerLedgerWhatsapp() {
     const pdf = await buildDealerStatementPdf();
     btn.textContent = 'Sending…';
     const data = _dlCurrent.data;
-    const caption = `*AB INFOTECH — Statement of Account*\n*${_dlCurrent.name}*\nDate: ${new Date().toLocaleDateString('en-GB')}` +
+    const caption = `*Genosub — Statement of Account*\n*${_dlCurrent.name}*\nDate: ${new Date().toLocaleDateString('en-GB')}` +
       (data.outstanding !== null && data.outstanding !== undefined ? `\nTotal Outstanding: ${inr(data.outstanding)}` : '');
     const r = await api(`/api/o2d-fms/dealers/${encodeURIComponent(_dlCurrent.name)}/statement-whatsapp`, 'POST', {
       mobile: _dlCurrent.phone, pdf, caption
@@ -10274,7 +10275,7 @@ async function fmsFlowPdf(key) {
     };
     const bullets = (arr, mark, indent = 4, color) => (arr || []).forEach(t => text(`${mark} ${t}`, { indent, color, gap: 0.6 }));
     const rule = () => { need(4); doc.setDrawColor(210, 214, 222); doc.line(M, y, W - M, y); y += 4; };
-    text('AB INFOTECH - FMS Workflow', { size: 9, color: [110, 110, 110], gap: 5 });
+    text('Genosub - FMS Workflow', { size: 9, color: [110, 110, 110], gap: 5 });
     text(f.title, { size: 17, bold: true, color: [1, 80, 170], gap: 2.5 });
     text(f.summary, { size: 10.5, color: [70, 70, 70], gap: 3 });
     rule();

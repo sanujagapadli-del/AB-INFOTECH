@@ -1,5 +1,5 @@
 -- ══════════════════════════════════════════════════════════════════
--- AB INFOTECH Task Manager — MySQL schema
+-- Genosub Task Manager — MySQL schema
 -- server.js runs this automatically on boot when the `users` table is
 -- missing (fresh database). Tables used only by O2D extras are created
 -- by server.js itself on first use.
