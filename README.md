@@ -14,8 +14,9 @@ npm start              # http://localhost:3000
 See `.env.example`. Minimum to deploy: `NODE_ENV=production` and
 `SESSION_SECRET`. With `DB_*` set, the first boot creates the tables from
 `schema.sql` and the first admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
-O2D orders live in a Google Sheet (`O2D_SHEET_ID` + `GOOGLE_CREDENTIALS_B64`);
-without them the O2D pages simply stay empty.
+O2D orders and uploaded files are stored in MySQL. Google is optional:
+`O2D_SHEET_ID` keeps orders in a Google Sheet instead, `DRIVE_FOLDER_ID`
+sends uploads to Google Drive (both need `GOOGLE_CREDENTIALS_B64`).
 
 ## Files
 - `server.js` — Express app + API

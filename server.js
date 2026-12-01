@@ -829,7 +829,7 @@ async function claimNextSeqValue(seqName, startCandidate, maxAttempts = 50) {
 let _sheetsReadClient = null;
 let _sheetsWriteClient = null;
 
-// All app sheets (O2D, SFMS, Debtors, generic FMS) are shared with this one
+// Google Sheets (only when O2D_SHEET_ID is set) use this one
 // service account (celestile-fms) — falls back to the older env vars/local
 // credentials.json only if that's not set, so local dev without it still works.
 function loadGoogleCreds() {
@@ -2141,33 +2141,9 @@ app.put('/api/approvals/:id', requireAuth, async (req, res) => {
 // ══════════════════════════════════════════════════════
 
 
-// ── Not-punched alert — posts the names of staff who haven't punched in
-
-
-// ── Daily KM — Morning / Evening odometer reading (photo + typed number)
-
-
-// ── Leave requests — admin-only sees everyone's; HOD/PC see only their own ──
-
-
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed MIS module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
-
-// ── Weekly MIS (client format, 2026-10-05) ─────────────────────────────────
-
-
-// ── Task Analytics (client spec, 2026-10-05) ─────────────────────────────
-
-// ── PC Follow-up (client 2026-11-05: "ek page bnao for master PC jha pe pc ko FMS, Checklist,
-
-
-// ── FMS Dashboard — row-level pending tasks (like delegation/checklist) ──
-
-
-// ── All MIS — per employee combined score ──
-
-// ── FMS MIS ──
 
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed EMPLOYEE RECORDS module (used by O2D / tasks / users)
@@ -2486,10 +2462,6 @@ app.delete('/api/comments/:id', requireAuth, async (req, res) => {
 // ══════════════════════════════════════════════════════
 
 
-// ── Fetch headers ONLY (fast — just one row from sheet) ──
-
-// ── Sync data (full) — FIX: now uses sheet.sheet_name as tab name ──
-
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed SERVICE FMS module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
@@ -2522,7 +2494,6 @@ function sfmsDateToSerial(date) {
   return (date.getTime() + IST_OFFSET_MS - Date.UTC(1899, 11, 30)) / 86400000;
 }
 
-const SFMS_GOOGLE_REVIEW_URL = (process.env.GOOGLE_REVIEW_URL || '').trim(); // optional — blank = no review line in messages
 
 function sfmsNormalizeMobile(mobile) {
   const digits = String(mobile || '').replace(/\D/g, '');
@@ -2647,19 +2618,6 @@ function sendWhatsAppInBackground(mobile, text, media, label) {
   return p;
 }
 
-// For sends a person is waiting on (Send OTP, mechanic list): wait only
-// briefly. Resolves 'sent' if the gateway finishes within ~3.5s, otherwise
-// 'pending' — the send keeps going in the background (waitUntil) instead of
-// a spinner sitting through MYAPI's deliberate new-number pacing. A failure
-// that comes back quickly (disconnected, bad number) is still thrown.
-async function sendWhatsAppQuick(mobile, text, media, label, opts = {}) {
-  const p = sendWhatsApp(mobile, text, media, MYAPI_SEND_TIMEOUT_MS, opts);
-  vercelWaitUntil(p.catch(e => console.error(`WhatsApp (${label}) failed:`, e.message)));
-  const sent = p.then(() => 'sent');
-  sent.catch(() => {}); // a failure after the cut-off is logged above, not an unhandled rejection
-  const pending = new Promise(resolve => setTimeout(() => resolve('pending'), 3500));
-  return Promise.race([sent, pending]);
-}
 
 // Like sendServerError, but a failed WhatsApp send's own message is shown
 // (it's our own wording, not an internal exception) so staff know to
@@ -2672,14 +2630,6 @@ function sendWhatsAppError(res, err) {
   sendServerError(res, err);
 }
 
-// Best guess at a WhatsApp media type for an uploaded file link — O2D's
-// invoice field accepts either a photo or a PDF.
-function whatsappMediaFor(url, fileName) {
-  const isPdf = /\.pdf$/i.test(fileName || '');
-  return isPdf
-    ? { type: 'document', url, mimetype: 'application/pdf', fileName }
-    : { type: 'image', url };
-}
 
 // ── App-wide key/value settings (e.g. the O2D team WhatsApp group id).
 // Lazily created on first use, same self-healing pattern as o2d_dealers. ──
@@ -2773,9 +2723,6 @@ function fmsOpenOnly(list, stub) {
 // buildReportItemWise), built the same way — reshaping Step 3/Step 6 data
 // already returned by GET /api/service-fms — so no separate endpoint is
 // needed here.
-
-
-// ── Check In/Out (step SFMS_N.inout) + cash approval for short pieces ──
 
 
 // ══════════════════════════════════════════════════════
@@ -3199,77 +3146,19 @@ app.get('/api/o2d-fms', requireAuth, async (req, res) => {
 // (see O2D_SHEET_ID comment above), so new orders append straight into
 // Master. itself — no other spreadsheet involved, and no import lag.
 
-// ── Customer outstanding lookup (Tally debtors report sheet) ──
-// Sheet has just [Party Name, Debit/Outstanding] rows — no credit limit column.
-const O2D_DEBTORS_SHEET_ID = (process.env.O2D_DEBTORS_SHEET_ID || '').trim();
-const O2D_DEBTORS_TAB = 'Sheet1';
-let _debtorsCache = null; // { map, ts }
-const DEBTORS_CACHE_TTL_MS = 10 * 60 * 1000; // sheet is a daily Tally export, no need to re-read often
-
-async function getDebtorsMap() {
-  if (!O2D_DEBTORS_SHEET_ID) return {};
-  if (_debtorsCache && (Date.now() - _debtorsCache.ts) < DEBTORS_CACHE_TTL_MS) return _debtorsCache.map;
-  try {
-    const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
-    let resp;
-    for (let attempt = 0; ; attempt++) {
-      try {
-        resp = await sheetsApi.spreadsheets.values.get({
-          spreadsheetId: O2D_DEBTORS_SHEET_ID,
-          range: `${O2D_DEBTORS_TAB}!A1:B1000`
-        });
-        break;
-      } catch (e) {
-        const isRateLimit = e.code === 429 || (e.message || '').includes('Quota exceeded');
-        if (!isRateLimit || attempt >= 2) throw e;
-        await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
-      }
-    }
-    const rows = resp.data.values || [];
-    const map = {};
-    let started = false; // rows before the ["", "Debit", "Credit"] header are report title/metadata, not data
-    for (const row of rows) {
-      if (!started) {
-        if (row[1] === 'Debit') started = true;
-        continue;
-      }
-      const name = (row[0] || '').trim();
-      if (!name || name === 'Grand Total') continue;
-      const num = parseFloat(String(row[1] || '').replace(/,/g, ''));
-      if (!isNaN(num)) map[name.toLowerCase()] = { name, outstanding: num };
-    }
-    _debtorsCache = { map, ts: Date.now() };
-    return map;
-  } catch (e) {
-    // Sheets API hiccup (rate limit etc.) — serve stale cache rather than failing outright, if we have one
-    if (_debtorsCache) return _debtorsCache.map;
-    throw e;
-  }
-}
-
-
-// Order form dealer list: Tally debtors sheet + the ERP Dealer Master (not hidden).
-// Either one alone is enough — a Sheets hiccup on a cold instance used to send an
-// empty list and the form kept it all session (client 2026-11-04: "kai baar dealers ke naam nahi aate").
+// Order form dealer list: the Dealer Master (not hidden), A→Z.
 async function o2dCustomerNames() {
-    const [deb, dm] = await Promise.allSettled([
-      getDebtorsMap(),
-      withDealerTables(() => db.query('SELECT counter_name FROM o2d_dealers WHERE hidden_at IS NULL')).then(([r]) => r)
-    ]);
-    if (deb.status === 'rejected' && dm.status === 'rejected') throw deb.reason;
-    const byKey = new Map();
-    if (deb.status === 'fulfilled') Object.values(deb.value).forEach(v => byKey.set(v.name.trim().toLowerCase(), v.name.trim()));
-    if (dm.status === 'fulfilled') dm.value.forEach(r => { const n = String(r.counter_name || '').trim(); if (n && !byKey.has(n.toLowerCase())) byKey.set(n.toLowerCase(), n); });
-    if (deb.status === 'rejected') console.error('customer-names: debtors sheet failed, Dealer Master only —', deb.reason && deb.reason.message);
-    return [...byKey.values()].sort((a, b) => a.localeCompare(b));
+  const [rows] = await withDealerTables(() => db.query('SELECT counter_name FROM o2d_dealers WHERE hidden_at IS NULL'));
+  const byKey = new Map();
+  rows.forEach(r => { const n = String(r.counter_name || '').trim(); if (n && !byKey.has(n.toLowerCase())) byKey.set(n.toLowerCase(), n); });
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b));
 }
 app.get('/api/o2d-fms/customer-names', requireAuth, async (req, res) => {
   try { res.json({ names: await o2dCustomerNames() }); } catch (err) { sendServerError(res, err); }
 });
 
 // ══════════════════════════════════════════════════════
-// O2D DEALERS — profile (city/phone/credit limit/location/KYC) +
-// payment-history rating, layered on top of the debtors sheet and
+// O2D DEALERS — profile (city/phone/credit limit/location/KYC) plus
 // the live order data. Both tables are lazily created on first write
 // (mirrors the week_plans/app_settings self-healing pattern).
 // ══════════════════════════════════════════════════════
@@ -3321,8 +3210,8 @@ async function withDealerTables(fn) {
 // owner, date of birth, address, location…). Same one dealer list, O2D → Dealers.
 const DEALER_DETAIL_COLS = [['owner_name', 'VARCHAR(255)'], ['alt_phone', 'VARCHAR(50)'], ['area', 'VARCHAR(255)'], ['address', 'VARCHAR(1000)'],
   ['dob', 'DATE'], ['anniversary', 'DATE'], ['gst_no', 'VARCHAR(30)'], ['notes', 'VARCHAR(1000)'], ['details_updated_by', 'INT'], ['details_updated_at', 'DATETIME'],
-  // credit_days: payment terms; tally_name: the party's name in Tally when it is written differently
-  ['credit_days', 'INT'], ['tally_name', 'VARCHAR(255)'],
+  // credit_days: payment terms
+  ['credit_days', 'INT'],
   // bilty: a sample bilty photo of an outstation dealer, so everyone knows which transport his goods go by (client 2026-10-24)
   ['bilty_url', 'VARCHAR(1000)'], ['bilty_transport', 'VARCHAR(255)'], ['bilty_updated_at', 'DATETIME'],
   // hidden_at: admin deleted the dealer from the list (client list 2026-10-26 #3) — a later O2D order brings him back
@@ -3341,48 +3230,7 @@ async function ensureDealerDetailCols() {
   _dealerDetailColsOk = true;
 }
 
-// Tally dates come back as "DD-Mon-YY" / "DD-Mon-YYYY" (e.g. "29-Mar-16") —
-// convert to a real Date so it can be compared/subtracted properly.
-const TALLY_MONTHS = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11 };
-function parseTallyDate(str) {
-  const m = String(str || '').trim().match(/^(\d{1,2})-([A-Za-z]{3})-(\d{2,4})$/);
-  if (!m) return null;
-  const month = TALLY_MONTHS[m[2].toLowerCase()];
-  if (month === undefined) return null;
-  let year = parseInt(m[3], 10);
-  if (year < 100) year += year < 50 ? 2000 : 1900;
-  const d = new Date(year, month, parseInt(m[1], 10));
-  return isNaN(d.getTime()) ? null : d;
-}
-function toIsoDate(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
-// A handful of older synced rows can still carry a plain "YYYY-MM-DD" date
-// instead of Tally's own "DD-Mon-YY" — leftover from before the sync
-// switched its sheet writes from USER_ENTERED to RAW (USER_ENTERED let
-// Sheets auto-convert some date-shaped strings but not others, inconsistently).
-function parseAnyDate(str) {
-  const tally = parseTallyDate(str);
-  if (tally) return tally;
-  const m = String(str || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return null;
-  const d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
-  return isNaN(d.getTime()) ? null : d;
-}
 
-function computeDealerRating(payments) {
-  if (!payments.length) return { stars: 0, label: null, total: 0, late: 0, avgLateDays: 0 };
-  let late = 0, lateDaysSum = 0;
-  for (const p of payments) {
-    if (p.due_date && p.paid_date && p.paid_date > p.due_date) {
-      late++;
-      lateDaysSum += Math.round((new Date(p.paid_date) - new Date(p.due_date)) / 86400000);
-    }
-  }
-  const total = payments.length;
-  const onTimeRatio = (total - late) / total;
-  const stars = Math.max(1, Math.round(onTimeRatio * 5));
-  const label = stars >= 4 ? 'Good' : stars === 3 ? 'OK' : 'Risky';
-  return { stars, label, total, late, avgLateDays: late > 0 ? Math.round(lateDaysSum / late) : 0 };
-}
 
 // Dealer directory lives under the same page as O2D FMS in the UI — admins
 // always have it, everyone else needs 'o2d-fms' explicitly granted, same
@@ -3447,16 +3295,9 @@ app.put('/api/o2d-fms/dealers/:name/rename', requireAuth, async (req, res) => {
 app.get('/api/o2d-fms/dealers', requireAuth, async (req, res) => {
   try {
     if (!(await canAccessDealers(req))) return res.status(403).json({ error: 'You do not have access to Dealers' });
-    const [debtorsMap, dealerRows, paymentRows, orders, billsAgingByParty, tallyPaymentsByParty, tallyRatingByParty, ledgerBalancesByParty, vouchers] = await Promise.all([
-      getDebtorsMap().catch(() => ({})), // dealer directory shouldn't 500 just because the debtors sheet hiccups — Outstanding just shows blank
+    const [dealerRows, orders] = await Promise.all([
       withDealerTables(() => db.query("SELECT d.*, DATE_FORMAT(d.hidden_at,'%Y-%m-%d %H:%i:%s') AS hidden_at_s, u.name AS details_by_name FROM o2d_dealers d LEFT JOIN users u ON u.id=d.details_updated_by")).then(([r]) => r),
-      withDealerTables(() => db.query('SELECT * FROM o2d_dealer_payments ORDER BY due_date')).then(([r]) => r),
-      getO2dOrders().catch(() => []), // dealer directory shouldn't 500 just because the orders sheet hiccups
-      getBillsReceivableAgingByDealer().catch(() => ({})), // same — Tally sync sheet hiccup shouldn't break the whole page
-      getTallyPaymentsByDealer().catch(() => ({})),
-      getTallyPaymentPerformanceByDealer().catch(() => ({})),
-      getLedgerBalancesByDealer().catch(() => ({})),
-      getLedgerVouchers().catch(() => ({ byKey: {}, legIndex: {} }))
+      getO2dOrders().catch(() => []) // dealer directory shouldn't 500 just because the orders sheet hiccups
     ]);
 
     const byKey = {}; // lowercased counter name -> merged dealer record
@@ -3466,13 +3307,11 @@ app.get('/api/o2d-fms/dealers', requireAuth, async (req, res) => {
       let key = name.trim().toLowerCase();
       if (!key) return null;
       if (aliasOf[key]) { name = aliasOf[key]; key = name.trim().toLowerCase(); }
-      if (!byKey[key]) byKey[key] = { name: name.trim(), city: '', phone: '', creditLimit: DEALER_DEFAULT_CREDIT_LIMIT, creditDays: DEALER_DEFAULT_CREDIT_DAYS, outstanding: null,
+      if (!byKey[key]) byKey[key] = { name: name.trim(), city: '', phone: '', creditLimit: DEALER_DEFAULT_CREDIT_LIMIT, creditDays: DEALER_DEFAULT_CREDIT_DAYS,
         locationLat: null, locationLng: null, locationAddress: '', kyc: { aadhar: null, pan: null, gst: null, shop: null },
-        lastOrder: null, payments: [] };
+        lastOrder: null };
       return byKey[key];
     };
-
-    Object.values(debtorsMap).forEach(v => { const d = ensure(v.name); if (d) d.outstanding = v.outstanding; });
 
     dealerRows.forEach(row => {
       const d = ensure(row.counter_name);
@@ -3482,7 +3321,6 @@ app.get('/api/o2d-fms/dealers', requireAuth, async (req, res) => {
       d.phone = row.phone || '';
       d.creditLimit = dfl(row.credit_limit, DEALER_DEFAULT_CREDIT_LIMIT);
       d.creditDays = dfl(row.credit_days, DEALER_DEFAULT_CREDIT_DAYS);
-      d.tallyName = row.tally_name || '';
       d.locationLat = row.location_lat !== null ? Number(row.location_lat) : null;
       d.locationLng = row.location_lng !== null ? Number(row.location_lng) : null;
       d.locationAddress = row.location_address || '';
@@ -3494,8 +3332,6 @@ app.get('/api/o2d-fms/dealers', requireAuth, async (req, res) => {
       d.bilty = row.bilty_url || row.bilty_transport ? { url: row.bilty_url || '', transport: row.bilty_transport || '', updatedAt: row.bilty_updated_at || '' } : null;
     });
 
-    paymentRows.forEach(p => { const d = ensure(p.counter_name); if (d) d.payments.push(p); });
-
     // getO2dOrders() already groups by Order No. — just take each dealer's most recent
     orders.forEach(o => {
       if (!o.counterName) return;
@@ -3506,109 +3342,13 @@ app.get('/api/o2d-fms/dealers', requireAuth, async (req, res) => {
       }
     });
 
-    // Only attaches aging to dealers we already know about (via debtors/
-    // dealer profile/orders) — doesn't create new dealer rows just because
-    // Tally has a party by that name; most Tally parties aren't O2D dealers.
-    // Outstanding provisionally takes this (bill-wise, synced daily) over
-    // the older Group Summary debtors sheet — but only provisionally: a
-    // dealer whose invoices aren't tracked bill-by-bill in Tally has real
-    // dues that never appear here at all, so the real Ledger Closing
-    // Balance below (when available) overrides this with the true total.
-    // The bucket breakdown itself stays as-is either way — it can only ever
-    // reflect whatever portion was bill-tracked.
-    // Tally party name -> dealers: the dealer's own name, or the Tally name
-    // linked to it ("🔗 Tally naam jodo" on the Statement) when Tally spells it
-    // differently. A linked name also matches a duplicate row with that name.
-    const byTally = {};
-    Object.values(byKey).forEach(d => { d.tallyKey = (d.tallyName || d.name).trim().toLowerCase(); (byTally[d.tallyKey] = byTally[d.tallyKey] || []).push(d); });
-    const tallyDealers = key => byTally[key] || [];
-    Object.values(billsAgingByParty).forEach(agg => {
-      const key = agg.name.trim().toLowerCase();
-      for (const d of tallyDealers(key)) { d.aging = { buckets: agg.buckets, total: agg.total, billCount: agg.count }; d.outstanding = agg.total; }
-    });
-
-    // Real ledger balance — the source of truth for Outstanding whenever
-    // Tally has it, since it reflects the party's actual running account
-    // regardless of bill-wise tracking. Wins over both the bill-wise total
-    // above and the legacy debtors-sheet fallback.
-    Object.values(ledgerBalancesByParty).forEach(lb => {
-      const key = lb.name.trim().toLowerCase();
-      for (const d of tallyDealers(key)) d.outstanding = lb.closingBalance;
-    });
-
-    // Tally's own "Bills Receivable" bill-wise matching turned out
-    // unreliable both ways — some dealers carry years-old invoices that
-    // were actually settled but never left the report (some 8+ years
-    // overdue on a real sync), while others have genuinely-unpaid older
-    // invoices that quietly drop OUT of the report even though the real
-    // Ledger Closing Balance is well above the bill-wise total (confirmed
-    // case: bill-wise showed one ₹17,500 invoice, real balance was
-    // ₹29,221 — ₹11,721 of real debt Bills Receivable just didn't list).
-    // Wherever this FY's actual vouchers are available for a dealer, our
-    // own FIFO aging (computeFifoAging) replaces the bill-wise buckets
-    // entirely instead of trying to patch or merely distrust them.
-    Object.values(byKey).forEach(d => {
-      const key = d.tallyKey;
-      const ledger = ledgerBalancesByParty[key];
-      const fifo = vouchers.legIndex[key] ? computeFifoAging(key, vouchers, ledger || null) : null;
-      if (fifo && fifo.billCount) {
-        d.aging = fifo;
-      } else if (fifo) {
-        d.aging = null; // vouchers exist this FY but nothing's actually open — trust that over stale bill-wise data
-      }
-      // else: no FY voucher data for this dealer at all — leave whatever bill-wise aging was set above as a fallback
-    });
-
-    // Outstanding = only bills past the dealer's credit days (client
-    // 2026-10-24: "billed date ke 30 din baad hi outstanding mai aayega").
-    // The full balance stays as outstandingAll. Needs bill-level (FIFO) data;
-    // without it the full balance is shown as before.
-    Object.values(byKey).forEach(d => {
-      const open = d.aging && d.aging.openBills;
-      if (d.outstanding == null || !open || d.outstanding <= 0) return;
-      d.outstandingAll = d.outstanding;
-      d.outstanding = Math.min(d.outstandingAll, Math.round(open.filter(b => b.daysOverdue > d.creditDays).reduce((s, b) => s + b.remaining, 0)));
-    });
-
-    // Same matching rule — only for dealers we already know, most recent 5.
-    Object.entries(tallyPaymentsByParty).forEach(([key, list]) => {
-      for (const d of tallyDealers(key)) d.tallyPayments = list.slice(-5).reverse();
-    });
-
-    const dealers = Object.values(byKey).map(d => {
-      // Real Tally-derived on-time/late (bill-by-bill payments joined
-      // against BillRegistry due dates) wins when there's enough of it to
-      // mean something; otherwise falls back to manually logged payments.
-      const tallyRating = tallyRatingByParty[d.tallyKey];
-      const manualRating = computeDealerRating(d.payments);
-      const rating = (tallyRating && tallyRating.total > 0) ? { ...tallyRating, source: 'tally' } : { ...manualRating, source: 'manual' };
-      const creditTier = computeCreditTier(d.aging ? d.aging.buckets : {}, d.aging ? d.aging.total : 0, rating.source === 'tally' ? rating : null);
-      const kycCount = Object.values(d.kyc).filter(Boolean).length;
-      delete d.payments; delete d.tallyKey;
-      // Bill-by-bill list was only needed for Outstanding above; the page never
-      // reads it (~96 KB of the ~1.1 MB list, 2026-11-13). Statement has its own.
-      if (d.aging && d.aging.openBills) { const { openBills, ...rest } = d.aging; d.aging = rest; }
-      return { ...d, kycCount, rating, creditTier };
-    }).filter(d => !d.hiddenAt || (d.lastOrder && String(d.lastOrder.timestamp) > d.hiddenAt)).sort((a, b) => a.name.localeCompare(b.name));
+    const dealers = Object.values(byKey).map(d => ({ ...d, kycCount: Object.values(d.kyc).filter(Boolean).length }))
+      .filter(d => !d.hiddenAt || (d.lastOrder && String(d.lastOrder.timestamp) > d.hiddenAt)).sort((a, b) => a.name.localeCompare(b.name));
 
     res.json({ dealers });
   } catch (err) { sendServerError(res, err); }
 });
 
-// Command palette (UI Phase B): a few dealers by name / city / phone, straight
-// from MySQL — no sheet reads, so typing in Ctrl+K stays cheap.
-app.get('/api/quick-search', requireAuth, async (req, res) => {
-  try {
-    const q = String(req.query.q || '').trim().slice(0, 60);
-    if (q.length < 2 || !(await canAccessDealers(req))) return res.json({ dealers: [] });
-    const safe = q.replace(/[\\%_]/g, '\\$&'); // LIKE wildcards typed by the user match literally
-    const like = `%${safe}%`;
-    const [rows] = await withDealerTables(() => db.query(
-      'SELECT counter_name, city, phone FROM o2d_dealers WHERE counter_name LIKE ? OR city LIKE ? OR phone LIKE ? ORDER BY (counter_name LIKE ?) DESC, counter_name LIMIT 8',
-      [like, like, like, `${safe}%`]));
-    res.json({ dealers: rows.map(r => ({ name: r.counter_name, city: r.city || '', phone: r.phone || '' })) });
-  } catch (err) { sendServerError(res, err); }
-});
 
 // One mobile = one dealer (client list 2026-10-26 #18: "duplicate dealer na bane, mobile number
 // unique hai, vahan se check kar lo"). Returns the other dealer already holding this number
@@ -3730,7 +3470,7 @@ app.post('/api/o2d-fms/dealers/:name/kyc', requireAuth, async (req, res) => {
   } catch (err) { sendServerError(res, err); }
 });
 
-// Admin "delete" from Dealer Master: the name also comes from Tally, O2D orders and
+// Admin "delete" from Dealer Master: the name also comes from O2D orders and
 // onboarding, so the row is only hidden (hidden_at); a new O2D order after that shows him again.
 app.delete('/api/o2d-fms/dealers/:name', requireAuth, async (req, res) => {
   try {
@@ -3777,674 +3517,16 @@ app.post('/api/o2d-fms/dealers/:name/location', requireAuth, async (req, res) =>
 });
 
 
-// Dealer statement as a PDF on WhatsApp (client, 2026-10-03). The browser
-// builds the PDF (jsPDF) and posts it here; it's stored on Drive with a
-// public link only so the WhatsApp gateway can fetch it, then sent as a
-// document attachment.
-app.post('/api/o2d-fms/dealers/:name/statement-whatsapp', requireAuth, async (req, res) => {
-  try {
-    if (!(await canAccessDealers(req))) return res.status(403).json({ error: 'You do not have access to Dealers' });
-    const name = req.params.name.trim();
-    const { mobile, pdf, caption } = req.body;
-    if (!mobile) return res.status(400).json({ error: 'Dealer WhatsApp number is required' });
-    if (!/^data:application\/pdf;base64,/.test(pdf || '')) return res.status(400).json({ error: 'Statement PDF missing' });
-    const safe = name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'Dealer';
-    const fileName = `Statement-${safe}.pdf`;
-    const url = await uploadPhotoToDrive(pdf, `${safe}-statement-${Date.now()}.pdf`, { public: true });
-    const delivery = await sendWhatsAppQuick(mobile, String(caption || '').slice(0, 1000),
-      { type: 'document', url, mimetype: 'application/pdf', fileName }, `statement ${name}`);
-    res.json({ success: true, pending: delivery === 'pending' });
-  } catch (err) {
-    if (err.isWhatsApp) return sendWhatsAppError(res, err);
-    sendServerError(res, err);
-  }
-});
 
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed PRICE LIST & CATALOGUE module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
 
 
-// Ajay (ajaykumarparwani@gmail.com, user id 9) + admins, per their request —
-// not the generic page_access permission below since it's just these two.
-function canEditPriceList(req) {
-  return req.session.role === 'admin' || req.session.userId === 9;
-}
-
-// Whole-page viewing permission — admins and Ajay always have it (they can
-// edit, so they can obviously view); everyone else needs 'price-catalogue'
-// explicitly granted on the Access page.
-async function canAccessPriceCatalogue(req) {
-  if (canEditPriceList(req)) return true;
-  const [rows] = await db.query('SELECT page_access FROM users WHERE id=?', [req.session.userId]);
-  const pages = parsePageAccess(rows[0] ? rows[0].page_access : null, req.session.role);
-  return pages.includes('price-catalogue');
-}
-
-
-// ── Stock (company appliance stock — fans, blenders etc.) ─────────────────
-
 
 
 
 // ── FMS product name → stock item, fully automatic (client, 2026-10-03:
-
-
-// ══════════════════════════════════════════════════════
-// BILLS RECEIVABLE — read-only view of whatever the local Tally-sync
-// script (tally-sync/) last wrote into its Google Sheet. This app can't
-// reach Tally directly (it's on a different, local-only network), so
-// this just displays the latest synced snapshot — same viewing
-// permission as Price List & Catalogue.
-// ══════════════════════════════════════════════════════
-const BILLS_RECEIVABLE_SHEET_ID = (process.env.BILLS_RECEIVABLE_SHEET_ID || '').trim();
-// ── Tally data straight from the Tally PC (client, 2026-10-17: "bina sheet ke
-// direct"). tally-sync.js pushes every tab (same rows it used to write to the
-// Google Sheet, header first) to /api/tally/push in parts; readers below go
-// through tallyValuesGet(), which serves the latest pushed copy and falls
-// back to the old sheet until the first push arrives. Auth = a key whose
-// sha256 is in app_settings 'tally_push_key_hash' (no user login on that PC).
-const TALLY_TABS = ['Sheet1', 'Payments', 'BillRegistry', 'LedgerBalances', 'SalesItems', 'PurchaseItems', 'LedgerVouchers', 'LedgerGroups'];
-let _tallyTblOk = false;
-async function tallyTables() {
-  if (_tallyTblOk) return;
-  await db.query(`CREATE TABLE IF NOT EXISTS tally_tabs (tab VARCHAR(40) PRIMARY KEY, batch_id BIGINT NOT NULL, row_count INT NOT NULL DEFAULT 0,
-    synced_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
-  await db.query(`CREATE TABLE IF NOT EXISTS tally_rows (tab VARCHAR(40) NOT NULL, batch_id BIGINT NOT NULL, idx INT NOT NULL, data TEXT NOT NULL,
-    PRIMARY KEY (tab, batch_id, idx)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
-  await db.query(`CREATE TABLE IF NOT EXISTS tally_runs (id INT AUTO_INCREMENT PRIMARY KEY, ok TINYINT NOT NULL, message VARCHAR(2000),
-    at DATETIME DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
-  _tallyTblOk = true;
-}
-async function tallyKeyOk(req) {
-  const key = String(req.headers['x-tally-key'] || '');
-  if (key.length < 20) return false;
-  const want = await getAppSetting('tally_push_key_hash');
-  return !!want && crypto.createHash('sha256').update(key).digest('hex') === want;
-}
-async function tallyValuesGet(range) {
-  const m = /^'([^']+)'!A(\d+):/.exec(range);
-  if (m && TALLY_TABS.includes(m[1])) {
-    try {
-      const [[t]] = await db.query('SELECT batch_id FROM tally_tabs WHERE tab=?', [m[1]]);
-      if (t) {
-        const [rows] = await db.query('SELECT data FROM tally_rows WHERE tab=? AND batch_id=? AND idx>=? ORDER BY idx', [m[1], t.batch_id, Number(m[2]) - 1]);
-        return { data: { values: rows.map(r => JSON.parse(r.data)) } };
-      }
-    } catch (e) { if (e.code !== 'ER_NO_SUCH_TABLE') throw e; }
-  }
-  if (!BILLS_RECEIVABLE_SHEET_ID) return { data: { values: [] } };
-  const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
-  return sheetsApi.spreadsheets.values.get({ spreadsheetId: BILLS_RECEIVABLE_SHEET_ID, range });
-}
-// Tally answers from whatever company / period is open on that PC — on
-// 2026-10-29 someone opened FY 25-26 and every bill came in 90+ days old
-// (client: "last year ka data fetch kare hi nahi"). A dated tab whose newest
-// row is over 45 days old is last year's books: refused, old data kept.
-// Sheet1 goes first, so the run stops there and nothing else is replaced.
-const TALLY_DATE_COL = { Sheet1: 2, Payments: 1, SalesItems: 2, LedgerVouchers: 1 };
-async function tallyOldPeriodReject(tab, batch) {
-  const [rows] = await db.query('SELECT data FROM tally_rows WHERE tab=? AND batch_id=? AND idx>0', [tab, batch]);
-  let newest = 0;
-  rows.forEach(r => { const d = parseAnyDate(JSON.parse(r.data)[TALLY_DATE_COL[tab]]); if (d && d.getTime() > newest) newest = d.getTime(); });
-  if (!newest || Date.now() - newest <= 45 * 86400000) return '';
-  return `Tally has an old year's data open (latest ${toIsoDate(new Date(newest))}) — open the current year (1-Apr to today) in Tally`;
-}
-// One part of a tab: { tab, batch, part, parts, offset, rows } — rows are arrays, row 0 of part 0 is the header.
-app.post('/api/tally/push', async (req, res) => {
-  try {
-    if (!(await tallyKeyOk(req))) return res.status(401).json({ error: 'Wrong Tally key' });
-    await tallyTables();
-    const b = req.body || {};
-    const tab = String(b.tab || ''), batch = Number(b.batch), part = Number(b.part), parts = Number(b.parts), offset = Number(b.offset) || 0;
-    if (!TALLY_TABS.includes(tab) || !(batch > 0) || !(parts >= 1) || !(part >= 0 && part < parts) || !Array.isArray(b.rows)) return res.status(400).json({ error: 'Bad push' });
-    const rows = b.rows.slice(0, 5000).map((r, i) => [tab, batch, offset + i, JSON.stringify((Array.isArray(r) ? r : []).map(v => v == null ? '' : String(v)))]);
-    if (rows.length) await db.query('INSERT INTO tally_rows (tab, batch_id, idx, data) VALUES ? ON DUPLICATE KEY UPDATE data=VALUES(data)', [rows]);
-    if (part === parts - 1) {
-      // Only switch to the new copy when it is complete and looks sane — a
-      // half-sent or broken export must not replace good data. Parts arrive
-      // in order, so the last part's offset + length is the full row count.
-      const expected = offset + rows.length;
-      const [[c]] = await db.query('SELECT COUNT(*) AS n FROM tally_rows WHERE tab=? AND batch_id=?', [tab, batch]);
-      const got = Number(c.n) || 0;
-      const [[head]] = await db.query('SELECT data FROM tally_rows WHERE tab=? AND batch_id=? AND idx=0', [tab, batch]);
-      const [[prev]] = await db.query('SELECT row_count FROM tally_tabs WHERE tab=?', [tab]);
-      let reject = '';
-      if (got !== expected) reject = `incomplete push (${got} of ${expected} rows arrived)`;
-      else if (!head || !JSON.parse(head.data).some(v => String(v).trim())) reject = 'header row is empty';
-      else if (prev && prev.row_count > 50 && got < prev.row_count * 0.1 && !b.allowShrink) reject = `only ${got} rows (last time ${prev.row_count}) — looks like a broken export`;
-      else if (TALLY_DATE_COL[tab] !== undefined) reject = await tallyOldPeriodReject(tab, batch);
-      if (reject) {
-        await db.query('DELETE FROM tally_rows WHERE tab=? AND batch_id=?', [tab, batch]);
-        console.error(`Tally push ${tab} rejected:`, reject);
-        return res.status(409).json({ error: `${tab}: ${reject} — old data kept` });
-      }
-      await withTx(async conn => {
-        await conn.query('INSERT INTO tally_tabs (tab, batch_id, row_count, synced_at) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE batch_id=VALUES(batch_id), row_count=VALUES(row_count), synced_at=NOW()', [tab, batch, got]);
-        await conn.query('DELETE FROM tally_rows WHERE tab=? AND batch_id<>?', [tab, batch]);
-      });
-      if (tab === 'Sheet1') _billsReceivableCache = null;
-    }
-    res.json({ success: true });
-  } catch (err) { sendServerError(res, err); }
-});
-// Current copy of one tab (the Tally PC merges BillRegistry with it).
-app.get('/api/tally/tab/:tab', async (req, res) => {
-  try {
-    if (!(await tallyKeyOk(req))) return res.status(401).json({ error: 'Wrong Tally key' });
-    if (!TALLY_TABS.includes(req.params.tab)) return res.status(400).json({ error: 'Unknown tab' });
-    const r = await tallyValuesGet(`'${req.params.tab}'!A1:Z200000`).catch(() => ({ data: { values: [] } }));
-    res.json({ values: r.data.values || [] });
-  } catch (err) { sendServerError(res, err); }
-});
-// Every run reports how it went — even a failed one (Tally closed etc.).
-app.post('/api/tally/log', async (req, res) => {
-  try {
-    if (!(await tallyKeyOk(req))) return res.status(401).json({ error: 'Wrong Tally key' });
-    await tallyTables();
-    const b = req.body || {};
-    await db.query('INSERT INTO tally_runs (ok, message) VALUES (?,?)', [b.ok ? 1 : 0, String(b.message || '').slice(0, 2000)]);
-    await db.query('DELETE FROM tally_runs WHERE id < (SELECT m FROM (SELECT MAX(id) - 200 AS m FROM tally_runs) x)');
-    res.json({ success: true });
-  } catch (err) { sendServerError(res, err); }
-});
-// For the app: when each tab last arrived and how the last runs went.
-app.get('/api/tally/status', requireAuth, async (req, res) => {
-  try {
-    await tallyTables();
-    const [tabs] = await db.query("SELECT tab, row_count, DATE_FORMAT(synced_at,'%Y-%m-%d %H:%i:%s') AS synced_at, TIMESTAMPDIFF(MINUTE, synced_at, NOW()) AS mins FROM tally_tabs ORDER BY tab");
-    const [runs] = await db.query("SELECT ok, message, DATE_FORMAT(at,'%Y-%m-%d %H:%i:%s') AS at, TIMESTAMPDIFF(MINUTE, at, NOW()) AS mins FROM tally_runs ORDER BY id DESC LIMIT 10");
-    res.json({ tabs, runs });
-  } catch (err) { sendServerError(res, err); }
-});
-
-let _billsReceivableCache = null; // { bills, lastSynced, ts }
-const BILLS_RECEIVABLE_CACHE_TTL_MS = 5 * 60 * 1000; // the local sync only writes at most a few times a day
-
-async function getBillsReceivable() {
-  if (_billsReceivableCache && (Date.now() - _billsReceivableCache.ts) < BILLS_RECEIVABLE_CACHE_TTL_MS) return _billsReceivableCache;
-  const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
-  const r = await tallyValuesGet(`'Sheet1'!A2:H10000`);
-  const rows = (r.data.values || []).filter(row => row[0]);
-  const bills = rows.map(row => ({
-    party: row[0] || '', billRef: row[1] || '', billDate: row[2] || '', dueDate: row[3] || '',
-    amount: row[4] || '', daysOverdue: row[5] || '', bucket: row[6] || '', syncedAt: row[7] || ''
-  }));
-  const lastSynced = bills.reduce((max, b) => b.syncedAt > max ? b.syncedAt : max, '');
-  _billsReceivableCache = { bills, lastSynced, ts: Date.now() };
-  return _billsReceivableCache;
-}
-
-// Party names in Tally rarely match our counter names 100% — same
-// case-insensitive-then-fuzzy approach used everywhere else dealer names
-// get matched (debtors sheet, order history).
-const BILLS_BUCKET_KEYS = ['<30', '30-45', '45-60', '60-90', '90+', 'Unknown'];
-
-// Credit tier — prefers real bill-by-bill payment performance (on-time
-// ratio, once there's enough of it) since that's a better trust signal
-// than just "how old is what they currently owe"; falls back to the
-// aging split (buckets/total) when there isn't enough payment history yet.
-function computeCreditTier(buckets, total, tallyRating) {
-  if (tallyRating && tallyRating.total >= 2) {
-    const onTimeRatio = (tallyRating.total - tallyRating.late) / tallyRating.total;
-    if (onTimeRatio === 1) return { tier: 'Diamond', icon: '💎', color: '#2563eb' };
-    if (onTimeRatio >= 0.8) return { tier: 'Gold', icon: '🥇', color: '#d97706' };
-    if (onTimeRatio >= 0.5) return { tier: 'Silver', icon: '🥈', color: '#6b7280' };
-    return { tier: 'At Risk', icon: '⚠️', color: '#dc2626' };
-  }
-  if (!total) return null;
-  const badShare = ((buckets['90+'] || 0) + (buckets['60-90'] || 0)) / total;
-  if (badShare === 0) return { tier: 'Diamond', icon: '💎', color: '#2563eb' };
-  if (badShare < 0.2) return { tier: 'Gold', icon: '🥇', color: '#d97706' };
-  if (badShare < 0.5) return { tier: 'Silver', icon: '🥈', color: '#6b7280' };
-  return { tier: 'At Risk', icon: '⚠️', color: '#dc2626' };
-}
-
-async function getBillsReceivableAgingByDealer() {
-  const { bills } = await getBillsReceivable();
-  const byParty = {}; // lowercased party name -> { buckets, total, count }
-  bills.forEach(b => {
-    const key = b.party.trim().toLowerCase();
-    if (!key) return;
-    if (!byParty[key]) byParty[key] = { name: b.party.trim(), buckets: {}, total: 0, count: 0 };
-    const bucket = BILLS_BUCKET_KEYS.includes(b.bucket) ? b.bucket : 'Unknown';
-    const amt = Number(b.amount) || 0;
-    byParty[key].buckets[bucket] = (byParty[key].buckets[bucket] || 0) + amt;
-    byParty[key].total += amt;
-    byParty[key].count += 1;
-  });
-  return byParty;
-}
-
-// Ledger Closing Balance — the party's real running account balance,
-// straight from Tally, independent of whether entries were ever tracked
-// bill-by-bill. Bills Receivable only lists bills that WERE entered
-// bill-wise; a dealer with older "on account" invoices has real dues that
-// never show up there, which used to leave Outstanding silently stuck on
-// a stale manual number for exactly those dealers. This is the source of
-// truth for the total; Bills Receivable is still used for the aging-bucket
-// breakdown (best-effort, only covers whatever portion was bill-tracked).
-let _ledgerBalancesCache = null; // { byParty, ts }
-const LEDGER_BALANCES_CACHE_TTL_MS = 5 * 60 * 1000;
-async function getLedgerBalancesByDealer() {
-  if (_ledgerBalancesCache && (Date.now() - _ledgerBalancesCache.ts) < LEDGER_BALANCES_CACHE_TTL_MS) return _ledgerBalancesCache.byParty;
-  const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
-  const r = await tallyValuesGet(`'LedgerBalances'!A2:D10000`).catch(() => ({ data: { values: [] } })); // tab may not exist yet on an older sync
-  const byParty = {}; // lowercased party name -> { name, closingBalance, syncedAt, drCr }
-  (r.data.values || []).forEach(row => {
-    const name = (row[0] || '').trim();
-    if (!name) return;
-    // drCr is '' on syncs older than the column — treated as Dr (the normal case for a debtor)
-    byParty[name.toLowerCase()] = { name, closingBalance: Number(row[1]) || 0, syncedAt: row[2] || '', drCr: (row[3] || '').trim() };
-  });
-  _ledgerBalancesCache = { byParty, ts: Date.now() };
-  return byParty;
-}
-
-// Item-wise breakup of each Sales invoice — synced alongside Payments (same
-// Day Book response, just the Sales vouchers instead of Receipts). Keyed by
-// party+billRef so the Statement modal can show what's actually in a bill
-// when it's clicked. Bill Ref here is the Sales voucher's own number, which
-// is what Bills Receivable's Bill Ref defaults to unless a bill was given a
-// separate manual reference — most won't be, but a bill with no matching
-// items just means that one wasn't found under this assumption.
-let _salesItemsCache = null; // { byKey, ts }
-const SALES_ITEMS_CACHE_TTL_MS = 5 * 60 * 1000;
-async function getSalesItemsByBillKey() {
-  if (_salesItemsCache && (Date.now() - _salesItemsCache.ts) < SALES_ITEMS_CACHE_TTL_MS) return _salesItemsCache.byKey;
-  const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
-  const r = await tallyValuesGet(`'SalesItems'!A2:H100000`).catch(() => ({ data: { values: [] } })); // tab may not exist yet on an older sync
-  const byKey = {}; // "party|||billref" (lowercased party) -> [{itemName, qty, rate, amount}]
-  (r.data.values || []).forEach(row => {
-    const party = (row[0] || '').trim(), billRef = (row[1] || '').trim();
-    if (!party || !billRef) return;
-    const key = `${party.toLowerCase()}|||${billRef}`;
-    if (!byKey[key]) byKey[key] = [];
-    byKey[key].push({ itemName: row[3] || '', qty: row[4] || '', rate: row[5] || '', amount: Number(row[6]) || 0 });
-  });
-  _salesItemsCache = { byKey, ts: Date.now() };
-  return byKey;
-}
-
-// Every ledger leg of every voucher in the current financial year (the
-// sync's "LedgerVouchers" tab, from a date-bound Voucher Collection).
-// Grouped by voucher, plus an index from party name → the vouchers that
-// party appears in, so one dealer's ledger can be rebuilt Tally-style.
-let _ledgerVouchersCache = null; // { byKey, legIndex, ts }
-const LEDGER_VOUCHERS_CACHE_TTL_MS = 5 * 60 * 1000;
-async function getLedgerVouchers() {
-  if (_ledgerVouchersCache && (Date.now() - _ledgerVouchersCache.ts) < LEDGER_VOUCHERS_CACHE_TTL_MS) return _ledgerVouchersCache;
-  const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
-  const r = await tallyValuesGet(`'LedgerVouchers'!A2:G200000`).catch(() => ({ data: { values: [] } })); // tab may not exist yet on an older sync
-  const byKey = {};    // voucher key -> { date, vchType, vchNo, legs: [{ ledgerName, ledgerKey, amount }] }
-  const legIndex = {}; // lowercased ledger name -> Set of voucher keys
-  (r.data.values || []).forEach(row => {
-    const key = (row[0] || '').trim(), ledgerName = (row[4] || '').trim();
-    const amount = Number(row[5]);
-    if (!key || !ledgerName || !amount) return;
-    if (!byKey[key]) byKey[key] = { date: row[1] || '', vchType: row[2] || '', vchNo: row[3] || '', legs: [] };
-    const ledgerKey = ledgerName.toLowerCase();
-    byKey[key].legs.push({ ledgerName, ledgerKey, amount });
-    if (!legIndex[ledgerKey]) legIndex[ledgerKey] = new Set();
-    legIndex[ledgerKey].add(key);
-  });
-  _ledgerVouchersCache = { byKey, legIndex, ts: Date.now() };
-  return _ledgerVouchersCache;
-}
-
-function financialYearStartLabel(today) {
-  const y = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
-  return `1-Apr-${String(y).slice(2)}`;
-}
-function financialYearStartDate(today) {
-  const y = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
-  return new Date(y, 3, 1);
-}
-
-// One row per ledger leg of every voucher the party appears in this FY,
-// date-sorted — the shared basis for both the Statement's running ledger
-// and the FIFO aging below. Debit/Credit from the party's own leg (Tally
-// export sign: negative = Dr, positive = Cr); Particulars = the biggest
-// opposite leg of the same voucher (Sales A/c, Cash, a bank…).
-function buildDealerFyRows(dealerKey, vouchers) {
-  const keys = vouchers.legIndex[dealerKey] ? [...vouchers.legIndex[dealerKey]] : [];
-  const rows = [];
-  keys.forEach(k => {
-    const v = vouchers.byKey[k];
-    const partyLegs = v.legs.filter(l => l.ledgerKey === dealerKey);
-    const others = v.legs.filter(l => l.ledgerKey !== dealerKey).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
-    partyLegs.forEach(pl => {
-      rows.push({
-        date: v.date, vchType: v.vchType, vchNo: v.vchNo,
-        particulars: others[0] ? others[0].ledgerName : v.vchType,
-        debit: pl.amount < 0 ? -pl.amount : 0,
-        credit: pl.amount > 0 ? pl.amount : 0
-      });
-    });
-  });
-  rows.sort((a, b) => {
-    const da = parseAnyDate(a.date), db = parseAnyDate(b.date);
-    if (da && db && da - db !== 0) return da - db;
-    return (parseInt(a.vchNo, 10) || 0) - (parseInt(b.vchNo, 10) || 0);
-  });
-  return rows;
-}
-
-// A party's FY ledger the way Tally's "Ledger Vouchers" screen shows it:
-// running balance from an opening balance derived as closing − FY net.
-function buildDealerFyLedger(dealerKey, vouchers, ledgerBalance) {
-  const rows = buildDealerFyRows(dealerKey, vouchers);
-  const totalDebit = rows.reduce((s, r) => s + r.debit, 0);
-  const totalCredit = rows.reduce((s, r) => s + r.credit, 0);
-  // Our convention here: positive balance = Dr (dealer owes us), negative = Cr (advance).
-  const closing = ledgerBalance
-    ? (ledgerBalance.drCr === 'Cr' ? -ledgerBalance.closingBalance : ledgerBalance.closingBalance)
-    : null;
-  const openingKnown = closing !== null;
-  const opening = openingKnown ? closing - (totalDebit - totalCredit) : 0;
-  let bal = opening;
-  rows.forEach(r => { bal += r.debit - r.credit; r.balance = bal; });
-  return { fyLabel: `${financialYearStartLabel(new Date())} to today`, opening, openingKnown, closing, totalDebit, totalCredit, rows };
-}
-
-function bucketForDays(days) {
-  if (days < 30) return '<30';
-  if (days < 45) return '30-45';
-  if (days < 60) return '45-60';
-  if (days < 90) return '60-90';
-  return '90+';
-}
-
-// FIFO-based aging — replaces trusting Tally's own "Bills Receivable"
-// bill-wise matching, which turned out unreliable in a very concrete way:
-// a dealer's older Sales invoices can drop out of that report through
-// Tally's own internal allocation without actually being paid off, while
-// newer ones that ARE settled still show. Real example that surfaced this:
-// a dealer's Bills Receivable showed only their latest ₹17,500 invoice as
-// outstanding, but their real Ledger Closing Balance was ₹29,221 — ₹11,721
-// of genuinely unpaid older invoices were simply missing from that report.
-// This instead walks every Sales (debit) and Receipt (credit) for the
-// party this FY in date order and applies each payment against the
-// OLDEST still-open invoice first — the exact manual method used to
-// hand-verify that mismatch. The FY's derived opening balance (if
-// positive) is treated as the very first, oldest "bill" so it's the
-// first thing paid down, same as it would be in reality.
-function computeFifoAging(dealerKey, vouchers, ledgerBalance) {
-  const rows = buildDealerFyRows(dealerKey, vouchers);
-  const totalDebit = rows.reduce((s, r) => s + r.debit, 0);
-  const totalCredit = rows.reduce((s, r) => s + r.credit, 0);
-  const closing = ledgerBalance
-    ? (ledgerBalance.drCr === 'Cr' ? -ledgerBalance.closingBalance : ledgerBalance.closingBalance)
-    : null;
-  const opening = closing !== null ? closing - (totalDebit - totalCredit) : 0;
-
-  // rawDate/vchNo/vchType kept alongside the parsed Date so the caller can
-  // show WHICH bill is still open (Statement's "Open Bills" list), not just
-  // the aggregate bucket totals.
-  const openBills = [];
-  if (opening > 0.5) {
-    openBills.push({ date: financialYearStartDate(new Date()), rawDate: financialYearStartLabel(new Date()), remaining: opening, vchNo: '', vchType: 'Opening Balance' });
-  }
-  // A payment with no open bill left (an advance, a negative opening, or a
-  // receipt Tally lists before the same-day invoice) is carried forward onto
-  // the next bills — dropping it showed fully paid dealers as owing (A.S
-  // Electricals, 2026-10-24: ₹7,350 paid with bill 186 on 29-Apr reappeared
-  // as bills 717/920/1180 "open").
-  let advance = opening < -0.5 ? -opening : 0;
-  rows.forEach(r => {
-    if (r.debit > 0.5) {
-      const applied = Math.min(advance, r.debit);
-      advance -= applied;
-      openBills.push({ date: parseAnyDate(r.date) || financialYearStartDate(new Date()), rawDate: r.date, remaining: r.debit - applied, vchNo: r.vchNo, vchType: r.vchType });
-    } else if (r.credit > 0.5) {
-      let toApply = r.credit;
-      for (const bill of openBills) {
-        if (toApply <= 0.5) break;
-        if (bill.remaining <= 0.5) continue;
-        const applied = Math.min(bill.remaining, toApply);
-        bill.remaining -= applied;
-        toApply -= applied;
-      }
-      advance += toApply;
-    }
-  });
-
-  const today = new Date();
-  const buckets = {};
-  let total = 0, billCount = 0;
-  const openBillsList = [];
-  openBills.forEach(b => {
-    if (b.remaining <= 0.5) return;
-    const days = Math.max(0, Math.floor((today - b.date) / 86400000));
-    const bucket = bucketForDays(days);
-    buckets[bucket] = (buckets[bucket] || 0) + b.remaining;
-    total += b.remaining;
-    billCount++;
-    openBillsList.push({ date: b.rawDate, vchNo: b.vchNo, vchType: b.vchType, remaining: b.remaining, daysOverdue: days, bucket });
-  });
-  return { buckets, total, billCount, openBills: openBillsList };
-}
-
-app.get('/api/o2d-fms/bills-receivable', requireAuth, async (req, res) => {
-  try {
-    if (!(await canAccessPriceCatalogue(req))) return res.status(403).json({ error: 'You do not have access to this page' });
-    const { bills, lastSynced } = await getBillsReceivable();
-    res.json({ bills, lastSynced });
-  } catch (err) {
-    if (err.code === 403) return res.status(400).json({ error: 'Access denied — please share the Bills Receivable sheet with the service account.' });
-    sendServerError(res, err);
-  }
-});
-
-// Payment history — from the same Tally sync's "Payments" tab (Receipt
-// vouchers, bill-wise allocated).
-let _tallyPaymentsCache = null; // { byParty, ts }
-const TALLY_PAYMENTS_CACHE_TTL_MS = 5 * 60 * 1000;
-async function getTallyPaymentsByDealer() {
-  if (_tallyPaymentsCache && (Date.now() - _tallyPaymentsCache.ts) < TALLY_PAYMENTS_CACHE_TTL_MS) return _tallyPaymentsCache.byParty;
-  const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
-  const r = await tallyValuesGet(`'Payments'!A2:E20000`).catch(() => ({ data: { values: [] } })); // tab may not exist yet on an older sync
-  const rows = (r.data.values || []).filter(row => row[0]);
-  const byParty = {};
-  rows.forEach(row => {
-    const key = (row[0] || '').trim().toLowerCase();
-    if (!key) return;
-    if (!byParty[key]) byParty[key] = [];
-    byParty[key].push({ paidDate: row[1] || '', billRef: row[2] || '', amount: Number(row[3]) || 0 });
-  });
-  _tallyPaymentsCache = { byParty, ts: Date.now() };
-  return byParty;
-}
-
-// Dealer statement — every currently-outstanding bill plus every synced
-// payment for one party, merged and date-sorted (most recent first), with
-// the real Ledger Closing Balance as the header total. Not a byte-for-byte
-// replica of Tally's own ledger screen (a bill that's already fully paid
-// off drops out of Bills Receivable and we don't keep its amount anywhere
-// once that happens) — it's everything the sync actually has on hand.
-async function dealerTallyName(name) {
-  try {
-    await ensureDealerDetailCols();
-    const [[r]] = await db.query('SELECT tally_name FROM o2d_dealers WHERE LOWER(counter_name)=LOWER(?)', [name]);
-    return r && r.tally_name ? r.tally_name.trim() : '';
-  } catch (e) { if (e.code === 'ER_NO_SUCH_TABLE') return ''; throw e; }
-}
-// "Bhagwati Electricals & Sainitary" vs Tally's "BHAGWATI SANITARY AND
-// ELECTRICALS": same words in another order, a typo, "&" for "and". Compare
-// the sorted words letter-pair by letter-pair (Dice score).
-function tallyNameScore(a, b) {
-  const norm = v => String(v || '').toLowerCase().replace(/&/g, ' and ').replace(/^\s*m\s*\/\s*s\.?\s*/, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(w => w && !['and', 'the', 'ms', 'shri', 'shree', 'sri'].includes(w)).sort().join('');
-  const x = norm(a), y = norm(b);
-  if (!x || !y) return 0;
-  if (x === y) return 1;
-  const pairs = t => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const p = t.slice(i, i + 2); m.set(p, (m.get(p) || 0) + 1); } return m; };
-  const px = pairs(x), py = pairs(y);
-  let both = 0;
-  px.forEach((n, p) => { both += Math.min(n, py.get(p) || 0); });
-  return (2 * both) / (x.length + y.length - 2);
-}
-function tallyPartySuggestions(name, parties, n) {
-  return parties.map(p => ({ name: p, score: tallyNameScore(name, p) })).filter(p => p.score >= 0.45)
-    .sort((a, b) => b.score - a.score).slice(0, n).map(p => p.name);
-}
-// All Tally party names, for the link picker (search box).
-app.get('/api/o2d-fms/tally-parties', requireAuth, async (req, res) => {
-  try {
-    if (!(await canAccessDealers(req))) return res.status(403).json({ error: 'You do not have access to Dealers' });
-    const ledger = await getLedgerBalancesByDealer();
-    res.json({ parties: Object.values(ledger).map(l => l.name).sort((a, b) => a.localeCompare(b)) });
-  } catch (err) { sendServerError(res, err); }
-});
-// Link a dealer to its Tally party name (empty = unlink).
-app.put('/api/o2d-fms/dealers/:name/tally-name', requireAuth, async (req, res) => {
-  try {
-    if (!(await canAccessDealers(req))) return res.status(403).json({ error: 'You do not have access to Dealers' });
-    const name = String(req.params.name || '').trim();
-    const tallyName = String((req.body || {}).tallyName || '').trim().slice(0, 255);
-    if (!name) return res.status(400).json({ error: 'Dealer name missing' });
-    if (tallyName) {
-      const ledger = await getLedgerBalancesByDealer();
-      if (!ledger[tallyName.toLowerCase()]) return res.status(400).json({ error: 'This name was not found in Tally — select it from the list' });
-    }
-    await withDealerTables(async () => {
-      await ensureDealerDetailCols();
-      await db.query('INSERT INTO o2d_dealers (counter_name, tally_name) VALUES (?,?) ON DUPLICATE KEY UPDATE tally_name=VALUES(tally_name)', [name, tallyName || null]);
-    });
-    _billsReceivableCache = null;
-    res.json({ success: true });
-  } catch (err) { sendServerError(res, err); }
-});
-
-app.get('/api/o2d-fms/dealer-ledger', requireAuth, async (req, res) => {
-  try {
-    if (!(await canAccessDealers(req))) return res.status(403).json({ error: 'You do not have access to Dealers' });
-    const name = (req.query.name || '').trim();
-    if (!name) return res.status(400).json({ error: 'name is required' });
-    const tallyName = await dealerTallyName(name);
-    // Due date = bill date + the dealer's Credit Days (client 2026-10-21); without
-    // credit days set, the bill date as before.
-    const [[cdRow]] = await withDealerTables(() => db.query('SELECT credit_days FROM o2d_dealers WHERE LOWER(counter_name)=LOWER(?)', [name]));
-    const creditDays = cdRow && cdRow.credit_days != null ? Number(cdRow.credit_days) : DEALER_DEFAULT_CREDIT_DAYS;
-    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const dueByTerms = (billDate, sinceBill) => {
-      const d = parseAnyDate(billDate);
-      if (!d || creditDays == null) return { dueDate: billDate, daysOverdue: sinceBill };
-      const due = new Date(d.getFullYear(), d.getMonth(), d.getDate() + creditDays);
-      const today = new Date(Date.now() + 5.5 * 3600 * 1000);
-      const late = Math.floor((Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()) - Date.UTC(due.getFullYear(), due.getMonth(), due.getDate())) / 86400000);
-      return { dueDate: `${due.getDate()}-${MON[due.getMonth()]}-${String(due.getFullYear()).slice(2)}`, daysOverdue: Math.max(0, late) };
-    };
-    const key = (tallyName || name).toLowerCase();
-    const [{ bills }, paymentsByParty, ledgerByParty, itemsByKey, vouchers] = await Promise.all([
-      getBillsReceivable(),
-      getTallyPaymentsByDealer(),
-      getLedgerBalancesByDealer(),
-      getSalesItemsByBillKey(),
-      getLedgerVouchers().catch(() => ({ byKey: {}, legIndex: {} }))
-    ]);
-    // Bills Receivable is a running list of everything Tally still calls
-    // "outstanding" — including invoices from before bill-by-bill tracking
-    // started, which were settled without ever being matched back to a
-    // specific bill in Tally and so never actually left the report (some
-    // sit there 8+ years overdue, confirmed on a real sync). Those also
-    // predate the current-FY Voucher Collection, so they never have item
-    // data either. Scoping "open bills" to the current financial year
-    // keeps this list to invoices the sync can actually back up, and lines
-    // it up with the Ledger section above (same FY window).
-    const fyStart = financialYearStartDate(new Date());
-    const dealerBills = bills.filter(b => {
-      if (b.party.trim().toLowerCase() !== key) return false;
-      const d = parseAnyDate(b.billDate);
-      return d && d >= fyStart;
-    });
-    const payments = paymentsByParty[key] || [];
-    const ledger = ledgerByParty[key] || null;
-    const fyLedger = buildDealerFyLedger(key, vouchers, ledger);
-
-    // Open Bills: FIFO-derived (same engine as the dealers-list aging), not
-    // Tally's own Bills Receivable — that report has proven unreliable bill-
-    // wise (see computeFifoAging's comment: real invoices silently drop out
-    // of it without actually being paid). Falls back to Bills Receivable only
-    // when this dealer has no FY voucher data synced yet at all.
-    const fifo = vouchers.legIndex[key] ? computeFifoAging(key, vouchers, ledger) : null;
-    const openBillEntries = fifo
-      ? fifo.openBills.map(b => ({ type: 'bill', date: b.date, ref: b.vchNo, amount: b.remaining, ...dueByTerms(b.date, b.daysOverdue), bucket: b.bucket, items: itemsByKey[`${key}|||${b.vchNo}`] || null }))
-      : dealerBills.map(b => ({ type: 'bill', date: b.billDate, ref: b.billRef, amount: Number(b.amount) || 0, ...(creditDays != null ? dueByTerms(b.billDate, b.daysOverdue) : { dueDate: b.dueDate, daysOverdue: b.daysOverdue }), bucket: b.bucket, items: itemsByKey[`${key}|||${b.billRef}`] || null }));
-
-    const entries = [
-      ...openBillEntries,
-      ...payments.map(p => ({ type: 'payment', date: p.paidDate, ref: p.billRef, amount: p.amount }))
-    ];
-    entries.sort((a, b) => {
-      const da = parseAnyDate(a.date), db = parseAnyDate(b.date);
-      if (da && db) return db - da;
-      if (da) return -1;
-      if (db) return 1;
-      return 0;
-    });
-
-    const matched = !!(ledger || vouchers.legIndex[key] || dealerBills.length || payments.length);
-    res.json({
-      name,
-      tallyName: tallyName || '',
-      creditDays,
-      // nothing in Tally under this name: suggest the closest Tally parties to link
-      tallySuggestions: matched ? [] : tallyPartySuggestions(name, Object.values(ledgerByParty).map(l => l.name), 6),
-      outstanding: ledger ? ledger.closingBalance : null,
-      // past-due part (bill date + credit days gone) of the open bills
-      dueOutstanding: Math.round(openBillEntries.filter(b => b.daysOverdue > 0).reduce((s, b) => s + b.amount, 0)),
-      syncedAt: ledger ? ledger.syncedAt : (dealerBills[0] ? dealerBills[0].syncedAt : null),
-      billCount: openBillEntries.length,
-      paymentCount: payments.length,
-      entries,
-      ledger: fyLedger
-    });
-  } catch (err) {
-    sendServerError(res, err);
-  }
-});
-
-// Real on-time/late rating from Tally — joins each payment (Payments tab,
-// bill-by-bill now that billing is done that way) against the bill's due
-// date (BillRegistry tab, which keeps remembering it even after the bill
-// is paid off and drops out of Bills Receivable). Reuses
-// computeDealerRating() with the same {due_date, paid_date} shape the
-// manual Log Payment feature already produces.
-let _tallyRatingCache = null; // { byParty, ts }
-async function getTallyPaymentPerformanceByDealer() {
-  if (_tallyRatingCache && (Date.now() - _tallyRatingCache.ts) < TALLY_PAYMENTS_CACHE_TTL_MS) return _tallyRatingCache.byParty;
-  const sheetsApi = await getSheetsClient(['https://www.googleapis.com/auth/spreadsheets.readonly']);
-  const [registryResp, paymentsResp] = await Promise.all([
-    tallyValuesGet(`'BillRegistry'!A2:D100000`).catch(() => ({ data: { values: [] } })),
-    tallyValuesGet(`'Payments'!A2:E100000`).catch(() => ({ data: { values: [] } }))
-  ]);
-  const dueDateByBill = new Map(); // "party|||billref" -> due date string
-  (registryResp.data.values || []).forEach(row => {
-    if (!row[0] || !row[1]) return;
-    dueDateByBill.set(`${row[0].trim().toLowerCase()}|||${row[1].trim()}`, row[3] || '');
-  });
-
-  const paymentsByParty = {};
-  (paymentsResp.data.values || []).forEach(row => {
-    const party = (row[0] || '').trim();
-    const billRef = (row[2] || '').trim();
-    if (!party || !billRef) return;
-    const dueDateStr = dueDateByBill.get(`${party.toLowerCase()}|||${billRef}`);
-    if (!dueDateStr) return; // this bill was never seen in Bills Receivable — can't tell if it was late
-    const due = parseTallyDate(dueDateStr);
-    const paid = parseTallyDate(row[1]);
-    if (!due || !paid) return;
-    const key = party.toLowerCase();
-    if (!paymentsByParty[key]) paymentsByParty[key] = [];
-    paymentsByParty[key].push({ due_date: toIsoDate(due), paid_date: toIsoDate(paid) });
-  });
-
-  const byParty = {};
-  Object.entries(paymentsByParty).forEach(([key, payments]) => { byParty[key] = computeDealerRating(payments); });
-  _tallyRatingCache = { byParty, ts: Date.now() };
-  return byParty;
-}
 
 app.post('/api/o2d-fms/new-order', requireAuth, async (req, res) => {
   try {
@@ -4962,7 +4044,7 @@ async function withO2dOrderTables(fn) {
   catch (e) {
     if (e.code === 'ER_BAD_FIELD_ERROR') {
       // carried_by* came after the table (client, 2026-10-13) — add them once.
-      // discount_pct = CD % on the order (client video 2026-10-29) — order value net of it matches the Tally bill.
+      // discount_pct = CD % on the order (client video 2026-10-29) — order value net of it matches the bill.
       for (const col of ['carried_by VARCHAR(255)', 'carried_set_by VARCHAR(255)', 'carried_at DATETIME', 'hold_type VARCHAR(20)', 'discount_pct DECIMAL(5,2)', 'order_type VARCHAR(20)']) {
         await db.query(`ALTER TABLE o2d_order_flags ADD COLUMN ${col}`).catch(err => { if (err.code !== 'ER_DUP_FIELDNAME') throw err; });
       }
@@ -5431,15 +4513,9 @@ app.delete('/api/o2d-fms/media/:id', requireAuth, async (req, res) => {
 // ══════════════════════════════════════════════════════
 
 
-// ── Purchase step doers — same shape/pattern as o2d_step_doers above. ──
-
-
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed CUSTOMER REPLACEMENT FMS module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
-
-
-// ── Vendor Bin (client 2026-11-05): not-usable goods from Replacement "To Check Goods", plus
 
 
 // ══════════════════════════════════════════════════════
@@ -5447,14 +4523,9 @@ app.delete('/api/o2d-fms/media/:id', requireAuth, async (req, res) => {
 // ══════════════════════════════════════════════════════
 
 
-// ── Upload from the ERP (client, 2026-10-18: no third-party sync app) ──
-
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed GROSS PROFIT module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
-
-
-// ── Net Profit (client, 2026-10-12: "GP ke baad NP nikalna hai, office exp
 
 
 // ══════════════════════════════════════════════════════
@@ -5503,9 +4574,6 @@ async function ensurePlTables() {
 }
 
 
-// ── Tour expenses: the salesman enters each outstation day; Vishal / Ajay approve. ──
-
-
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed LEAD FMS module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
@@ -5520,8 +4588,6 @@ async function addMissingColumns(table, defs) {
   }
 }
 
-
-// ── WhatsApp settings: catalogue + new-dealer welcome kit ──
 
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed NEW DEALER ONBOARDING module (used by O2D / tasks / users)

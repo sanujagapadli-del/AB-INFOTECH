@@ -415,16 +415,6 @@ html:has(.modal-overlay.open),body:has(.modal-overlay.open){overscroll-behavior-
 .modal{background:var(--surface);border-radius:var(--radius-2xl);padding:26px;width:500px;max-width:95vw;max-height:92vh;overflow-y:auto;box-shadow:var(--shadow-xl);animation:pop-in 200ms cubic-bezier(0.16,1,0.3,1);}
 .modal h3{font-size:17px;font-weight:800;margin-bottom:20px;letter-spacing:-.2px;color:var(--gray-900);}
 .modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:22px;padding-top:16px;border-top:1px solid var(--border-light);}
-.dl-print-only{display:none;}
-@media print{
-  body *{visibility:hidden;}
-  .dl-print-modal,.dl-print-modal *{visibility:visible;}
-  .dl-print-modal{position:absolute;inset:0;width:100%;max-width:100%;max-height:none;overflow:visible;box-shadow:none;border-radius:0;padding:16px;}
-  #dlBody{overflow:visible;max-height:none;}
-  .dl-no-print{display:none !important;}
-  .dl-print-only{display:block !important;font-size:16px;font-weight:800;margin-bottom:10px;}
-}
-
 .form-group{margin-bottom:16px;}
 .form-group label{font-size:10px;font-weight:800;color:var(--gray-600);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:.6px;}
 .form-group input,.form-group select,.form-group textarea{
@@ -519,7 +509,6 @@ html:has(.modal-overlay.open),body:has(.modal-overlay.open){overscroll-behavior-
 .role-badge.hod{background:var(--color-purple-bg);color:var(--color-purple-text);}
 .role-badge.user{background:var(--color-success-bg);color:var(--color-success-text);}
 
-/* Net Profit tab: everything clickable */
 .access-tag{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--gray-100);color:var(--gray-500);}
 .access-table{width:100%;border-collapse:collapse;min-width:1000px;}
 .access-table th,.access-table td{padding:9px 12px;text-align:center;border-bottom:1px solid var(--gray-100);white-space:nowrap;}
@@ -851,12 +840,6 @@ html:has(.modal-overlay.open),body:has(.modal-overlay.open){overscroll-behavior-
   /* Tables → stacked cards (labels filled in by mobileTableCards()) */
   table.mcards{min-width:0 !important;width:100% !important;border-collapse:separate;border-spacing:0}
   /* Statement ledger stays a real Debit | Credit table on phones, squeezed to fit */
-  table.dl-ledger{min-width:0 !important;table-layout:fixed}
-  table.dl-ledger th, table.dl-ledger td{padding:5px 3px !important;font-size:10.5px !important;word-break:break-word}
-  table.dl-ledger th:nth-child(1), table.dl-ledger td:nth-child(1){width:58px;white-space:normal !important}
-  table.dl-ledger th:nth-child(3), table.dl-ledger th:nth-child(4), table.dl-ledger td:nth-child(3), table.dl-ledger td:nth-child(4){width:62px}
-  table.dl-ledger th:nth-child(5), table.dl-ledger td:nth-child(5){width:74px}
-  table.dl-ledger td[colspan]{width:auto}
   table.mcards thead{display:none}
   table.mcards tfoot{display:none} /* a footer row keeps table layout and squeezes the cards */
   table.mcards tbody{display:block}
@@ -1267,7 +1250,6 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
       <div class="th-subitem" data-view="delivery" onclick="thO2dView('delivery')">Delivery Tracking</div>
       <div class="th-subitem" data-view="pending" onclick="thO2dView('pending')">Pending / Short Stock</div>
       <div class="th-subitem" data-view="reports" onclick="thO2dView('reports')">Reports</div>
-      <div class="th-subitem" data-view="bills" onclick="thO2dView('bills')">Bills Receivable</div>
     </div>
     <div class="nav-item" id="nav-o2d-new-order" style="display:none" onclick="openNewO2dOrderModal()">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -1666,7 +1648,6 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
         <div class="tab" id="o2dViewDelivery" onclick="switchO2dView('delivery',this)">Delivery Tracking</div>
         <div class="tab" id="o2dViewPending" onclick="switchO2dView('pending',this)">Pending / Short Stock</div>
         <div class="tab" id="o2dViewReports" onclick="switchO2dView('reports',this)">Reports</div>
-        <div class="tab" id="o2dViewBillsReceivable" onclick="switchO2dView('bills',this)">Bills Receivable</div>
       </div>
     </div>
     <div class="page-header th-actions" id="o2dPageHeader">
@@ -2601,23 +2582,6 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
   </div>
 </div>
 
-<!-- ── O2D DEALERS: STATEMENT / LEDGER MODAL ── -->
-<div class="modal-overlay" id="dealerLedgerModal">
-  <div class="modal dl-print-modal" style="width:760px;max-width:95vw;max-height:88vh;display:flex;flex-direction:column">
-    <div class="dl-no-print" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;gap:10px">
-      <h3 style="margin:0" id="dlModalTitle">📋 Statement</h3>
-      <div style="display:flex;align-items:center;gap:6px">
-        <button class="btn btn-outline btn-sm" onclick="printDealerLedger()">🖨️ PDF / Print</button>
-        <button class="btn btn-outline btn-sm" id="dlWhatsappBtn" onclick="sendDealerLedgerWhatsapp()">📲 WhatsApp</button>
-        <button class="modal-close-x modal-close" onclick="closeModal('dealerLedgerModal')" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-      </div>
-    </div>
-    <div class="dl-no-print" style="font-size:11px;color:var(--gray-500);margin-bottom:12px">Full ledger for this financial year (as in Tally) + current outstanding bills — data up to the last Tally sync.</div>
-    <div id="dlPrintHeading" class="dl-print-only" style="display:none"></div>
-    <div id="dlBody" style="overflow-y:auto;flex:1"><div class="empty ui-skel" aria-busy="true">Loading…</div></div>
-  </div>
-</div>
-
 <!-- ── O2D REPORTS: STAT CARD DRILL-DOWN MODAL — stays on the Reports
      screen; opens the underlying order/dealer list right here instead of
      navigating away to FMS View. ── -->
@@ -2893,7 +2857,6 @@ async function init() {
     renderProfileIdList();
 
     setAvatarDisplay(ME.profile_image, initials);
-    if (ME.role === 'admin') setTimeout(checkTallySyncHealth, 4000);
 
     // Per-user page access (Users → Access tab). Admins always see everything.
     MY_PAGES = new Set(ME.role === 'admin' ? [] : (Array.isArray(ME.page_access) ? ME.page_access : []));
@@ -2984,16 +2947,6 @@ async function init() {
   }
 }
 
-// Admin: say so once per login when the Tally PC hasn't sent data for a while.
-async function checkTallySyncHealth() {
-  const r = await api('/api/tally/status');
-  if (!r || r.error) return;
-  const bills = (r.tabs || []).find(t => t.tab === 'Sheet1');
-  const lastRun = (r.runs || [])[0];
-  if (!bills) return; // still on the old Google-Sheet sync
-  const hrs = Math.floor((Number(bills.mins) || 0) / 60);
-  if (hrs >= 3) showToast(`⚠️ Tally has not synced for ${hrs >= 24 ? Math.floor(hrs / 24) + ' days' : hrs + ' hours'}${lastRun && !Number(lastRun.ok) ? ' — last error: ' + String(lastRun.message).slice(0, 80) : ''}. Please check the Tally PC.`, 'error');
-}
 // Profile page: the person's details beside the photo.
 function renderProfileIdList() {
   const off = String(ME.week_off ?? '').split(',').map(x => parseInt(x, 10)).filter(n => n >= 0 && n <= 6).map(n => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][n]);
@@ -5215,7 +5168,7 @@ const PAGE_ACCESS_GROUPS = [
   ]},
 ];
 
-// Forms / Net Profit the logged-in user has been unticked from (deny keys).
+// Forms the logged-in user has been unticked from (deny keys).
 const canForm = key => !ME || ME.role === 'admin' || !(ME.page_access || []).includes('deny:' + key);
 function formBlocked(key) {
   if (canForm(key)) return false;
@@ -5344,7 +5297,7 @@ function renderAccessTable(users) {
     let ctl;
     if (isAdmin || PAGE_ACCESS_GROUPS.find(g => g.pages.includes(p)).locked || p.key === 'training-videos' || (p.key === 'pc-followup' && u.role === 'pc'))
       ctl = '<span style="font-size:12px;font-weight:800;color:var(--color-success-text)">✓ Yes</span>';
-    else if (p.auto) ctl = '<span class="access-tag" title="Automatic from the salesman profile / Vishal-Ajay">auto</span>';
+    else if (p.auto) ctl = '<span class="access-tag" title="Set automatically">auto</span>';
     else if (p.info) ctl = `<span class="access-tag">${esc(p.info)}</span>`;
     else if (p.deny) {
       const hasParent = p.needs.some(k => granted.has(k));
@@ -5670,27 +5623,6 @@ function confirmRevisionReject() {
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed ATTENDANCE, LEAVE & KILOMETER module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
-
-
-// ── Salesman profit center + tour expenses (client voice note, 2026-10-08).
-
-// ── Tour expenses ──
-
-// ── Profit center (Gross Profit page → Salesman-wise) ──
-
-// ── Employees page (client, 2026-10-08: "emp management ka new page — puri
-
-
-// ── Employees CSV: Export, fill in Excel, Import back. ──
-
-
-// ── Punch (lives on the Dashboard only — see #dashAttn* in the topbar) ──
-
-
-// ── Attendance tab (history / team report, unified) ──
-
-
-// ── Leave tab (apply + list, unified self/admin) ──
 
 
 // ── Kilometer tab — Morning / Evening odometer (KM-tracked staff only),
@@ -6150,9 +6082,9 @@ function icon(name, size = 18, cls = '') {
 
 // ── Command palette (UI Phase B): Ctrl/Cmd+K, "/" or the top-bar search.
 // Jumps to any page the user can open, runs a quick action ("New Order",
-// "Punch In"…) or opens a dealer's statement. Pages come from the sidebar
+// "Punch In"…) or opens a recent order. Pages come from the sidebar
 // itself, so access rules stay exactly as they are there.
-let _cmdk = { items: [], sel: 0, dealers: [], dealerQ: '', timer: null, actionsOnly: false };
+let _cmdk = { items: [], sel: 0, actionsOnly: false };
 function cmdkPages() {
   return [...document.querySelectorAll('#sidebar .nav-item[onclick^="navigate("]')].filter(el => {
     if (el.style.display === 'none') return false;
@@ -6197,8 +6129,8 @@ function openCmdk(opts = {}) {
   const ov = document.getElementById('cmdkOverlay');
   ov.classList.add('open');
   const inp = document.getElementById('cmdkInput');
-  inp.value = ''; _cmdk.dealers = []; _cmdk.dealerQ = '';
-  inp.placeholder = _cmdk.actionsOnly ? 'What do you want to create? (order, task…)' : 'Type a page, task or dealer name…';
+  inp.value = '';
+  inp.placeholder = _cmdk.actionsOnly ? 'What do you want to create? (order, task…)' : 'Type a page, task or order…';
   cmdkRender();
   setTimeout(() => inp.focus(), 30);
 }
@@ -6214,7 +6146,6 @@ function cmdkRender() {
     if (q) { if (acts.length) groups.push(['Actions', acts.slice(0, 6)]); if (pages.length) groups.push(['Pages', pages.slice(0, 8)]); }
     else { groups.push(['Actions', acts.slice(0, 6)]); groups.push(['Pages', pages]); }
     if (recent.length) groups.push(['Orders', recent]);
-    if (_cmdk.dealers.length && _cmdk.dealerQ === q) groups.push(['Dealers', _cmdk.dealers]);
   }
   _cmdk.items = groups.flatMap(g => g[1]);
   _cmdk.sel = Math.min(_cmdk.sel, Math.max(0, _cmdk.items.length - 1));
@@ -6223,19 +6154,7 @@ function cmdkRender() {
   document.getElementById('cmdkList').innerHTML = _cmdk.items.length ? groups.filter(g => g[1].length).map(([title, list]) => `<div class="cmdk-group">${esc(title)}</div>` + list.map(it => {
     const n = i++;
     return `<div class="cmdk-item${n === _cmdk.sel ? ' sel' : ''}" role="option" data-i="${n}" style="--i:${Math.min(n, 12)}" onmousemove="cmdkHover(${n})" onclick="cmdkRun(${n})"><span class="ci-ico">${icon(it.icon, 16)}</span><span>${esc(it.label)}</span>${it.sub ? `<span class="ci-sub">${esc(it.sub)}</span>` : ''}</div>`;
-  }).join('')).join('') : `<div class="cmdk-empty">No matches found${q.length >= 2 ? ' — searching dealers…' : ''}</div>`;
-  // Dealers come from the server (MySQL), a moment after typing stops.
-  clearTimeout(_cmdk.timer);
-  if (!_cmdk.actionsOnly && q.length >= 2 && _cmdk.dealerQ !== q) {
-    _cmdk.timer = setTimeout(async () => {
-      const r = await api('/api/quick-search?q=' + encodeURIComponent(q));
-      if (document.getElementById('cmdkInput').value.trim() !== q) return;
-      _cmdk.dealerQ = q;
-      _cmdk.dealers = ((r && r.dealers) || []).map(d => ({ kind: 'dealer', label: d.name, sub: [d.city, d.phone].filter(Boolean).join(' · '), icon: 'store',
-        run: () => openDealerLedgerModal(d.name, d.phone) }));
-      cmdkRender();
-    }, 220);
-  }
+  }).join('')).join('') : `<div class="cmdk-empty">No matches found</div>`;
 }
 function cmdkHover(n) {
   if (_cmdk.sel === n) return;
@@ -6427,17 +6346,9 @@ document.addEventListener('DOMContentLoaded', startDateUpgrader);
 // ══════════════════════════════════════════════════════
 
 
-// ── Weekly MIS (client's sheet format, 2026-10-05) ───────────────────────
-
-
-// ── MIS Report (client spec, 2026-10-05; redesigned same day) ─────────────
-
-
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed SERVICE FMS module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
-
-// ── Admin: delete a complaint (client, 2026-10-13) — hidden everywhere in
 
 // ── Admin: Zones & Areas (client, 2026-10-13) — put areas into zones from the
 
@@ -6472,18 +6383,9 @@ function attachScrollHint(el) {
 })();
 
 
-// ── Master submit helpers ──
-
-
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed SERVICE FMS REPORTS module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
-
-
-// ── SERVICE FMS → Reports → 📊 Overview (owner view, built on the FMS REPORT
-
-
-// ── Multi-product complaint table (point 2) ──────────────────────────
 
 
 // ── Area dropdown + "Add More" (point 4) — same self-serve master-list
@@ -6552,16 +6454,6 @@ function openO2dQuickAction(orderNo) {
   openO2dDetail(orderNo, true);
 }
 
-
-// ── Multi-spare Takeout — "+ Add Spare" adds another row; the item name is
-// ── Solve (client voice note, 2026-10-13): before the OTP the mechanic tells
-
-
-// ── Check In/Out — per spare taken out: New pieces back (unused) + Bad
-
-// ── Pieces still with the mechanic for one complaint: everything taken out
-
-// ── Urgent flag, customer location and the assigned mechanic (client, 2026-10-07) ──
 
 // ── "+ Naya Spare" (client, 2026-10-17): after Assign — even once Takeout is
 
@@ -6646,10 +6538,10 @@ function switchO2dView(view, el) {
   o2dPage = 1;
   document.querySelectorAll('#page-o2d-fms .tab').forEach(t => t.classList.remove('active'));
   el.classList.add('active');
-  document.getElementById('o2dSearchWrap').style.display = (view === 'reports' || view === 'dealers' || view === 'bills') ? 'none' : '';
+  document.getElementById('o2dSearchWrap').style.display = view === 'reports' ? 'none' : '';
   // New Order / Refresh / Step Doers / WhatsApp Group only make sense while
-  // actually working the FMS grid — everywhere else (PC View, Reports,
-  // Dealers, Bills Receivable) they're just clutter above the tabs.
+  // actually working the FMS grid — everywhere else (PC View, Delivery,
+  // Pending, Reports) they're just clutter above the tabs.
   document.getElementById('o2dPageHeader').style.display = view === 'fms' ? '' : 'none';
   document.getElementById('o2dHoldStrip').style.display = view === 'fms' ? '' : 'none';
   renderO2dActiveView();
@@ -6658,7 +6550,6 @@ function switchO2dView(view, el) {
 function renderO2dActiveView() {
   if (o2dView === 'fms') return renderO2dFmsView();
   if (o2dView === 'pc') return renderO2dPCView();
-  if (o2dView === 'bills') return renderBillsReceivableView();
   if (o2dView === 'delivery') return renderO2dDeliveryView();
   if (o2dView === 'pending') return renderO2dPendingItemsView();
   return renderO2dReportsView();
@@ -7142,8 +7033,6 @@ function renderO2dPCView() {
   ${o2dPaginationHtml(totalPages, total)}`;
 }
 
-// ── Reports: summary counts — total/closed/pending, and how many orders are
-// currently stuck at each step. ──
 // ── Owner-facing business report: sales, dispatch speed, outstanding &
 // aging, top dealers/products — replaces the old operational-only counts
 // view. Date range picks which ORDERS count (by Order Date); Outstanding &
@@ -7443,11 +7332,6 @@ function renderO2dReportsBody() {
       <div class="o2d-stat-value">${value}</div>
     </div>`;
 
-  // Row-name → onclick-safe string (same escaping used everywhere else a
-  // name goes inside a single-quoted onclick attribute, e.g. dealerCardHtml).
-  const jsEsc = s => jsArg(s || '');
-  const dealerPhone = name => { const d = o2dDealers.find(x => x.name === name); return d ? d.phone : ''; };
-  const dealerRow = (name, phone, cells) => `<tr class="o2d-clickable-row" onclick="openDealerLedgerModal('${jsEsc(name)}','${jsEsc(phone)}')" title="Click to view Statement">${cells}<td class="o2d-row-arrow">›</td></tr>`;
 
   body.innerHTML = `
     <div class="o2d-stat-grid">
@@ -7477,8 +7361,8 @@ function renderO2dReportsBody() {
 
     <div class="o2d-report-grid-2-even">
       <div class="o2d-report-card">
-        <h3>🏆 Top Dealers by Sales <span class="hint">click for Statement</span></h3>
-        ${topDealers.length ? `<table><thead><tr><th>Dealer</th><th>Sales</th><th></th></tr></thead><tbody>${topDealers.map(([name, val]) => dealerRow(name, dealerPhone(name), `<td>${esc(name)}</td><td style="font-weight:700">${inr(val)}</td>`)).join('')}</tbody></table>` : '<div class="empty">No dispatched sales in this range</div>'}
+        <h3>🏆 Top Dealers by Sales</h3>
+        ${topDealers.length ? `<table><thead><tr><th>Dealer</th><th>Sales</th></tr></thead><tbody>${topDealers.map(([name, val]) => `<tr><td>${esc(name)}</td><td style="font-weight:700">${inr(val)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No dispatched sales in this range</div>'}
       </div>
       <div class="o2d-report-card">
         <h3>📦 Top Products by Qty Ordered</h3>
@@ -7545,11 +7429,6 @@ async function loadO2dDealers(force) {
 
 // ── Dealer Master page (client, 2026-10-09: "sab page ke alag tabs") ──
 
-function starsHtml(n) {
-  let s = '';
-  for (let i = 1; i <= 5; i++) s += i <= n ? '★' : '☆';
-  return s;
-}
 
 function inr(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
 
@@ -7580,86 +7459,38 @@ function refreshDealerViews() {
 
 function dealerCardHtml(d) {
   const nameEsc = jsArg(d.name);
-  const phoneEsc = String(d.phone||'').replace(/\\/g,'\\\\').replace(/'/g, "\\'").replace(/"/g,'&quot;');
   const kycColor = d.kycCount === 4 ? 'var(--color-success-text)' : d.kycCount === 0 ? 'var(--gray-500)' : 'var(--color-warning-text)';
   const kycBg = d.kycCount === 4 ? 'var(--color-success-bg)' : d.kycCount === 0 ? 'var(--gray-100)' : 'var(--color-warning-bg)';
-  const outstandingStr = d.outstanding !== null ? inr(d.outstanding) + (d.outstandingAll != null && d.outstandingAll !== d.outstanding ? ` <span style="font-size:11px;font-weight:500;color:var(--gray-500)">/ kul ${inr(d.outstandingAll)}</span>` : '') : '—';
   const creditStr = d.creditLimit !== null ? inr(d.creditLimit) : 'not set';
-  const hasBoth = d.outstanding !== null && d.creditLimit !== null;
-  const available = hasBoth ? d.creditLimit - (d.outstandingAll != null ? d.outstandingAll : d.outstanding) : null;
-  const overLimit = available !== null && available < 0;
-  // When there's no bill-matched on-time/late data yet but Tally payments
-  // do exist (shown below), "No payment history yet" reads as a flat
-  // contradiction right above that list — only say that when there's
-  // truly nothing, otherwise just note a rating isn't computable yet.
-  const ratingHtml = d.rating.total > 0
-    ? `<span style="color:#d97706">${starsHtml(d.rating.stars)}</span> ${d.rating.label} · ${d.rating.total} payment${d.rating.total===1?'':'s'}, ${d.rating.late} late · avg ${d.rating.avgLateDays} days${d.rating.source==='tally' ? ' <span style="color:var(--color-primary)">(Tally)</span>' : ''}`
-    : (d.tallyPayments && d.tallyPayments.length)
-    ? `<span style="color:var(--gray-400)">No bill-matched due dates found for a rating</span>`
-    : `<span style="color:var(--gray-400)">No payment history yet</span>`;
-  // Real payment activity from the Tally sync (tally-sync/) — shown as a
-  // log, not a rating (a settled bill's due date isn't in what we sync,
-  // only still-outstanding bills are, so on-time/late can't be computed
-  // from this — the star rating above stays driven by manual Log Payment).
-  const tallyPaymentsHtml = (d.tallyPayments && d.tallyPayments.length)
-    ? `<div style="font-size:11.5px;color:var(--gray-600);margin-top:4px">Recent payments (Tally): ${d.tallyPayments.map(p => `${esc(p.paidDate)}${p.amount ? ' ₹' + p.amount.toLocaleString('en-IN') : ''}`).join(', ')}</div>`
-    : '';
   const lastOrderHtml = d.lastOrder
     ? `Last order: ${fmtDate((d.lastOrder.timestamp || '').split(' ')[0])} — ${d.lastOrder.qty} pcs${d.lastOrder.amount ? ', ' + inr(d.lastOrder.amount) : ''}`
     : `<span style="color:var(--gray-400)">No orders yet</span>`;
   const locHtml = d.locationLat
     ? `<a href="https://maps.google.com/?q=${d.locationLat},${d.locationLng}" target="_blank" style="font-size:11px;color:var(--color-primary)">📍 View saved location</a>`
     : '';
-
-  const statTile = (label, value, color) => `
+  const statTile = (label, value) => `
     <div style="flex:1;min-width:90px;background:var(--surface);border-radius:8px;padding:8px 10px">
       <div style="font-size:10px;font-weight:700;color:var(--gray-400);text-transform:uppercase;letter-spacing:.4px">${label}</div>
-      <div style="font-size:14.5px;font-weight:700;color:${color}">${value}</div>
+      <div style="font-size:14.5px;font-weight:700;color:var(--gray-800)">${value}</div>
     </div>`;
-
-  // Aging buckets — from the local Tally sync (tally-sync/), matched to
-  // this dealer by name. Only shows up once that sync has actually run and
-  // found bills for this exact party name.
-  const agingHtml = d.aging ? `
-    <div style="font-size:10px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:.4px;margin-top:10px">📅 Overdue Ageing (${d.aging.billCount} bill${d.aging.billCount===1?'':'s'})</div>
-    <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
-      ${BILLS_BUCKETS.map(b => `
-        <div style="flex:1;min-width:64px;background:var(--surface);border-radius:8px;padding:6px 8px">
-          <div style="font-size:9px;font-weight:700;color:var(--gray-400);text-transform:uppercase">${b}</div>
-          <div style="font-size:12.5px;font-weight:700;color:${b==='90+' && d.aging.buckets[b] ? 'var(--color-danger-text)' : 'var(--gray-800)'}">${d.aging.buckets[b] ? inr(d.aging.buckets[b]) : '—'}</div>
-        </div>`).join('')}
-    </div>` : '';
-
-  const tierBadgeHtml = d.creditTier
-    ? `<span style="font-size:11px;font-weight:700;padding:2px 9px;border-radius:8px;background:${d.creditTier.color}1a;color:${d.creditTier.color};white-space:nowrap">${d.creditTier.icon} ${d.creditTier.tier}</span>`
-    : '';
+  const creditClick = `openCreditLimitModal('${nameEsc}', ${d.creditLimit || 0}, ${d.creditDays == null ? 'null' : d.creditDays})`;
 
   return `
     <div style="background:var(--color-primary-light);border:1.5px solid var(--color-primary-ring);border-radius:12px;padding:14px 16px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <div style="font-weight:700;font-size:14px;color:var(--gray-900)">${esc(d.name)}${d.city ? ' · ' + esc(d.city) : ''}${d.phone ? ' · ' + esc(d.phone) : ''}</div>
-        ${tierBadgeHtml}
-      </div>
+      <div style="font-weight:700;font-size:14px;color:var(--gray-900)">${esc(d.name)}${d.city ? ' · ' + esc(d.city) : ''}${d.phone ? ' · ' + esc(d.phone) : ''}</div>
       <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
         <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:8px;background:${kycBg};color:${kycColor}">KYC: ${d.kycCount}/4</span>
         <button class="btn btn-outline btn-sm" onclick="openDealerDetailsModal('${nameEsc}')">✏️ Details</button>
         <button class="btn btn-outline btn-sm" onclick="openKycModal('${nameEsc}')">Upload KYC</button>
         <button class="btn btn-outline btn-sm" onclick="openLocationModal('${nameEsc}')">📍 Set location</button>
-        <button class="btn btn-outline btn-sm" onclick="openDealerLedgerModal('${nameEsc}','${jsArg(phoneEsc)}')">📋 View Statement</button>
         <button class="btn btn-outline btn-sm" onclick="openBiltyModal('${nameEsc}')">🚚 ${d.bilty ? esc(d.bilty.transport || 'Bilty') : 'Bilty photo'}</button>
         ${ME.role === 'admin' ? `<button class="btn btn-outline btn-sm" style="color:var(--color-danger)" onclick="deleteDealer('${nameEsc}')">🗑 Delete</button>` : ''}
       </div>
-      <div style="font-size:10px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:.4px;margin-top:10px">💳 Payment Overview</div>
-      <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
-        <div onclick="openDealerLedgerModal('${nameEsc}','${jsArg(phoneEsc)}')" style="cursor:pointer;flex:1;min-width:90px" title="View full statement">${statTile('Total Dues', outstandingStr, 'var(--gray-800)')}</div>
-        <div onclick="openCreditLimitModal('${nameEsc}', ${d.creditLimit || 0}, ${d.creditDays == null ? 'null' : d.creditDays})" style="cursor:pointer;flex:1;min-width:90px">${statTile('Credit Limit', creditStr, 'var(--gray-800)')}</div>
-        <div onclick="openCreditLimitModal('${nameEsc}', ${d.creditLimit || 0}, ${d.creditDays == null ? 'null' : d.creditDays})" style="cursor:pointer;flex:1;min-width:90px">${statTile('Credit Days', d.creditDays != null ? d.creditDays + ' days' : 'not set', 'var(--gray-800)')}</div>
-        ${available !== null ? statTile('Available', inr(available), overLimit ? 'var(--color-danger-text)' : 'var(--color-success-text)') : ''}
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <div onclick="${creditClick}" style="cursor:pointer;flex:1;min-width:90px">${statTile('Credit Limit', creditStr)}</div>
+        <div onclick="${creditClick}" style="cursor:pointer;flex:1;min-width:90px">${statTile('Credit Days', d.creditDays != null ? d.creditDays + ' days' : 'not set')}</div>
       </div>
-      ${agingHtml}
-      <div style="font-size:12.5px;color:var(--gray-600);margin-top:8px">${ratingHtml}</div>
-      ${tallyPaymentsHtml}
-      <div style="font-size:12.5px;color:var(--gray-600);margin-top:4px">${lastOrderHtml}</div>
+      <div style="font-size:12.5px;color:var(--gray-600);margin-top:8px">${lastOrderHtml}</div>
       ${locHtml ? `<div style="margin-top:4px">${locHtml}</div>` : ''}
     </div>`;
 }
@@ -7863,7 +7694,7 @@ function handleKycFile(docType, event) {
 }
 
 // Admin delete (client list 2026-10-26 #3). The server only hides the dealer — the
-// name also comes from Tally / O2D orders — and a new O2D order shows him again.
+// name also comes from O2D orders — and a new O2D order shows him again.
 async function deleteDealer(name) {
   if (!await uiConfirm(`Remove "${name}" from Dealer Master?
 
@@ -7981,308 +7812,14 @@ async function submitCreditLimit() {
   refreshDealerViews();
 }
 
-// Dealer Statement — merged bills + payments from the Tally sync, opened
-// from the dealer card (New Order and the Dealers table both use the same
-// card shape, so one trigger covers both).
-let _dlCurrent = { name: '', phone: '', data: null }; // last-loaded Statement — reused by the WhatsApp send
-async function openDealerLedgerModal(name, phone) {
-  _dlCurrent = { name, phone: phone || '', data: null };
-  document.getElementById('dlModalTitle').textContent = `📋 Statement — ${name}`;
-  document.getElementById('dlPrintHeading').textContent = `Statement — ${name} — ${new Date().toLocaleDateString('en-IN')}`;
-  document.getElementById('dlBody').innerHTML = '<div class="empty ui-skel" aria-busy="true">Loading…</div>';
-  document.getElementById('dealerLedgerModal').classList.add('open');
-  const r = await api(`/api/o2d-fms/dealer-ledger?name=${encodeURIComponent(name)}`);
-  const body = document.getElementById('dlBody');
-  if (r.error) { body.innerHTML = `<div class="empty">⚠️ ${r.error}</div>`; return; }
-  _dlCurrent.data = r;
-
-  const outstandingHtml = `
-    <div style="background:var(--gray-50);border-radius:10px;padding:12px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
-      <div>
-        <div style="font-size:10px;font-weight:700;color:var(--gray-400);text-transform:uppercase;letter-spacing:.4px">Outstanding${r.creditDays != null ? ` (bills older than ${r.creditDays} days)` : ''}</div>
-        <div style="font-size:18px;font-weight:700;color:${r.dueOutstanding ? 'var(--color-danger-text)' : 'var(--gray-900)'}">${r.outstanding !== null ? inr(r.outstanding > 0 && r.billCount ? Math.min(r.dueOutstanding || 0, r.outstanding) : r.outstanding) : '—'}</div>
-        ${r.outstanding !== null && r.outstanding > 0 && r.billCount && (r.dueOutstanding || 0) < r.outstanding ? `<div style="font-size:11px;color:var(--gray-500)">Total balance (Tally) ${inr(r.outstanding)}</div>` : ''}
-      </div>
-      <div style="font-size:11px;color:var(--gray-500);text-align:right">${r.billCount} open bill${r.billCount===1?'':'s'}<br/>${r.paymentCount} payment${r.paymentCount===1?'':'s'} synced</div>
-    </div>`;
-
-  const ledgerHtml = renderDlLedgerHtml(r.ledger);
-  const bills = r.entries.filter(e => e.type === 'bill');
-  const linkHtml = dlTallyLinkHtml(r);
-  if (!ledgerHtml && !bills.length && r.outstanding === null) { body.innerHTML = outstandingHtml + linkHtml; return; }
-  if (!ledgerHtml && !bills.length) {
-    const note = r.outstanding
-      ? `The outstanding above comes from the actual Tally ledger balance (it is correct) — but no vouchers for this dealer were synced for this financial year, and there are no bill-wise bills either.`
-      : `No bills or payments have been synced for this dealer yet.`;
-    body.innerHTML = outstandingHtml + `<div class="empty">${note}</div>`;
-    return;
-  }
-
-  const rowsHtml = bills.map((e, i) => {
-    if (e.type === 'bill') {
-      const lateColor = e.bucket === '90+' ? 'var(--color-danger-text)' : 'var(--gray-800)';
-      const hasItems = e.items && e.items.length;
-      const itemsRowsHtml = hasItems
-        ? e.items.map(it => `<tr>
-            <td style="padding:5px 8px 5px 24px;font-size:12px;color:var(--gray-700)">${esc(it.itemName)}</td>
-            <td style="padding:5px 8px;font-size:12px;color:var(--gray-500);white-space:nowrap">${esc(it.qty || '—')}${it.rate ? ' @ ' + esc(it.rate) : ''}</td>
-            <td style="padding:5px 8px;font-size:12px;font-weight:700;text-align:right;color:var(--gray-700)">${it.amount ? inr(it.amount) : '—'}</td>
-          </tr>`).join('')
-        : `<tr><td colspan="3" style="padding:6px 8px 6px 24px;font-size:11.5px;color:var(--gray-400)">Item details for this bill have not been synced.</td></tr>`;
-      return `<tr onclick="toggleDlItems(${i})" style="cursor:pointer">
-        <td style="padding:7px 8px;font-size:12.5px;white-space:nowrap">${esc(e.date || '—')}</td>
-        <td style="padding:7px 8px"><span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;background:var(--color-danger-bg);color:var(--color-danger-text)">BILL</span></td>
-        <td style="padding:7px 8px;font-size:12.5px">${esc(e.ref || '—')}${e.dueDate ? `<div style="font-size:10.5px;color:${e.daysOverdue > 0 ? 'var(--color-danger-text)' : 'var(--gray-500)'}">Due ${esc(e.dueDate)}${e.daysOverdue > 0 ? ` · ${e.daysOverdue} days late` : ''}</div>` : ''}</td>
-        <td style="padding:7px 8px;font-size:12.5px;font-weight:700;text-align:right;color:${lateColor}">${inr(e.amount)} <span id="dlChevron_${i}" style="display:inline-block;color:var(--gray-400);transition:transform .15s">▸</span></td>
-      </tr>
-      <tr id="dlItems_${i}" style="display:none;background:var(--gray-50)">
-        <td colspan="4" style="padding:2px 0">
-          <table style="width:100%;border-collapse:collapse">${itemsRowsHtml}</table>
-        </td>
-      </tr>`;
-    }
-    return `<tr>
-      <td style="padding:7px 8px;font-size:12.5px;white-space:nowrap">${esc(e.date || '—')}</td>
-      <td style="padding:7px 8px"><span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;background:var(--color-success-bg);color:var(--color-success-text)">PAID</span></td>
-      <td style="padding:7px 8px;font-size:12.5px">${esc(e.ref || '—')}</td>
-      <td style="padding:7px 8px;font-size:12.5px;font-weight:700;text-align:right;color:var(--color-success-text)">${inr(e.amount)}</td>
-    </tr>`;
-  }).join('');
-
-  const billsHtml = bills.length ? `
-    <div style="font-size:10px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:.4px;margin:14px 0 6px">🧾 Open bills (bill-wise) — ${bills.length}${r.creditDays != null ? ` · due = bill date + ${r.creditDays} days credit` : ''}</div>
-    <div class="mis-table-wrap" style="overflow-x:auto">
-      <table style="width:100%;border-collapse:collapse">
-        <thead><tr style="text-align:left;font-size:10px;font-weight:700;color:var(--gray-400);text-transform:uppercase">
-          <th style="padding:6px 8px">Date</th><th style="padding:6px 8px">Type</th><th style="padding:6px 8px">Ref</th><th style="padding:6px 8px;text-align:right">Amount</th>
-        </tr></thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </div>
-    <div style="font-size:10.5px;color:var(--gray-400);margin-top:6px">Click any BILL row to see its items.</div>` : '';
-
-  body.innerHTML = outstandingHtml + linkHtml + ledgerHtml + billsHtml +
-    (r.syncedAt ? `<div style="font-size:10.5px;color:var(--gray-400);margin-top:8px">Last synced: ${new Date(r.syncedAt).toLocaleString('en-IN')}</div>` : '');
-}
-
-// The dealer's name is often written differently in Tally ("Bhagwati
-// Electricals & Sainitary" = "BHAGWATI SANITARY AND ELECTRICALS"). Linking
-// once makes Statement, dues, ageing and payment reminders use Tally's name.
-function dlTallyLinkHtml(r) {
-  const n = jsArg(r.name);
-  if (r.tallyName) return `<div class="dl-no-print" style="font-size:11.5px;color:var(--gray-500);margin:-4px 0 10px">🔗 Tally name: <b>${esc(r.tallyName)}</b> · <a href="#" onclick="dlTallyPicker('${n}');return false">change</a></div>`;
-  if (r.outstanding !== null) return '';
-  const sug = (r.tallySuggestions || []).map(t => `<button class="btn btn-outline btn-sm" style="margin:0 6px 6px 0" onclick="dlLinkTally('${n}','${jsArg(t)}')">${esc(t)}</button>`).join('');
-  return `<div class="dl-no-print" style="border:1.5px dashed var(--color-warning-text);background:var(--color-warning-bg);border-radius:10px;padding:12px 14px;margin-bottom:12px">
-    <div style="font-weight:700;color:var(--gray-800);margin-bottom:4px">🔗 No Tally data found under this name</div>
-    <div style="font-size:12px;color:var(--gray-600);margin-bottom:8px">What is this dealer's name in Tally? Select it once — then the statement, dues and reminders will be correct.</div>
-    ${sug ? `<div style="font-size:11px;font-weight:700;color:var(--gray-500);margin-bottom:6px">Similar names:</div>${sug}` : ''}
-    <div><a href="#" onclick="dlTallyPicker('${n}');return false" style="font-size:12px">🔍 Search the full Tally list</a></div>
-    <div id="dlTallyPick"></div>
-  </div>`;
-}
-let _tallyParties = null;
-async function dlTallyPicker(name) {
-  let box = document.getElementById('dlTallyPick');
-  if (!box) { document.getElementById('dlBody').insertAdjacentHTML('afterbegin', '<div id="dlTallyPick" class="dl-no-print"></div>'); box = document.getElementById('dlTallyPick'); }
-  box.innerHTML = 'Loading…';
-  if (!_tallyParties) { const r = await api('/api/o2d-fms/tally-parties'); if (r.error) { box.innerHTML = esc(r.error); return; } _tallyParties = r.parties; }
-  box.innerHTML = `<div style="display:flex;gap:6px;margin-top:8px"><input id="dlTallyInput" list="dlTallyList" placeholder="Type the Tally name…" style="flex:1;padding:8px 10px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px"/>
-    <button class="btn btn-primary btn-sm" onclick="dlLinkTally('${jsArg(name)}', document.getElementById('dlTallyInput').value)">Link</button>
-    <button class="btn btn-outline btn-sm" title="Remove link" onclick="dlLinkTally('${jsArg(name)}', '')">✕</button></div>
-    <datalist id="dlTallyList">${_tallyParties.map(p => `<option value="${esc(p)}">`).join('')}</datalist>`;
-  document.getElementById('dlTallyInput').focus();
-}
-async function dlLinkTally(name, tallyName) {
-  const r = await api(`/api/o2d-fms/dealers/${encodeURIComponent(name)}/tally-name`, 'PUT', { tallyName: String(tallyName || '').trim() });
-  if (r.error) { showToast(r.error, 'error'); return; }
-  showToast(tallyName ? '🔗 Tally name linked' : 'Link removed');
-  openDealerLedgerModal(name, _dlCurrent.phone);
-  if (typeof loadO2dDealers === 'function') { await loadO2dDealers(true); if (typeof refreshDealerViews === 'function') refreshDealerViews(); }
-}
-
-// Tally "Ledger Vouchers"-style table for the current FY: Opening → every
-// voucher the party appears in (Dr/Cr + running balance) → Closing.
-// Balance sign: positive = Dr (dealer owes us), negative = Cr (advance).
-function renderDlLedgerHtml(L) {
-  if (!L || !L.rows || !L.rows.length) return '';
-  const fmtBal = b => `${inr(Math.abs(b))} ${b < 0 ? 'Cr' : 'Dr'}`;
-  const cell = 'padding:6px 8px;font-size:12px';
-  return `
-    <div style="font-size:10px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:.4px;margin:4px 0 6px">📒 Ledger — ${L.fyLabel}</div>
-    <div class="mis-table-wrap no-mcards" style="overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--gray-200);border-radius:10px">
-      <table class="no-mcards dl-ledger" style="width:100%;min-width:560px;border-collapse:collapse">
-        <thead><tr style="text-align:left;font-size:10px;font-weight:700;color:var(--gray-500);text-transform:uppercase;background:var(--gray-100)">
-          <th style="padding:6px 8px">Date</th><th style="padding:6px 8px">Particulars</th><th style="padding:6px 8px;text-align:right">Debit</th><th style="padding:6px 8px;text-align:right">Credit</th><th style="padding:6px 8px;text-align:right">Balance</th>
-        </tr></thead>
-        <tbody>
-          <tr style="background:var(--gray-50)">
-            <td style="${cell};font-weight:700" colspan="4">Opening Balance${L.openingKnown ? '' : ' <span style="font-weight:400;color:var(--gray-400)">(Tally balance not synced — starting from 0)</span>'}</td>
-            <td style="${cell};text-align:right;font-weight:700">${fmtBal(L.opening)}</td>
-          </tr>
-          ${L.rows.map(x => `<tr>
-            <td style="${cell};white-space:nowrap">${esc(x.date || '—')}</td>
-            <td style="${cell}">${esc(x.particulars)}<div style="font-size:10.5px;color:var(--gray-500)">${esc(x.vchType)}${x.vchNo ? ' · ' + esc(x.vchNo) : ''}</div></td>
-            <td style="${cell};text-align:right;border-left:1px solid var(--gray-200)">${x.debit ? inr(x.debit) : ''}</td>
-            <td style="${cell};text-align:right;color:var(--color-success-text);border-left:1px solid var(--gray-200)">${x.credit ? inr(x.credit) : ''}</td>
-            <td style="${cell};text-align:right;font-weight:600">${fmtBal(x.balance)}</td>
-          </tr>`).join('')}
-          <tr style="background:var(--gray-50);font-weight:700">
-            <td style="${cell}" colspan="2">Closing Balance</td>
-            <td style="${cell};text-align:right">${inr(L.totalDebit)}</td>
-            <td style="${cell};text-align:right">${inr(L.totalCredit)}</td>
-            <td style="${cell};text-align:right">${L.closing !== null ? fmtBal(L.closing) : fmtBal(L.rows[L.rows.length - 1].balance)}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>`;
-}
-
-function toggleDlItems(i) {
-  const row = document.getElementById(`dlItems_${i}`);
-  const chevron = document.getElementById(`dlChevron_${i}`);
-  if (!row) return;
-  const open = row.style.display !== 'none';
-  row.style.display = open ? 'none' : 'table-row';
-  if (chevron) chevron.style.transform = open ? '' : 'rotate(90deg)';
-}
-
-// Browser's own print dialog, scoped to just the Statement modal via
-// @media print (everything else on the page hides) — "Save as PDF" is a
-// built-in destination in that dialog on every OS, so no PDF library
-// needed. window.print() blocks until the dialog closes.
-function printDealerLedger() {
-  window.print();
-}
-
-// Sends the dealer's COMPLETE current-FY statement on WhatsApp as a PDF
-// document (client, 2026-10-03 — was a long text message): Opening → every
-// Tally voucher with Dr/Cr and running balance → Closing, then the open
-// bills and Outstanding. Built in the browser with jsPDF; jsPDF's built-in
-// fonts have no ₹ glyph, so amounts use "Rs.".
-function pdfAmt(n) { return 'Rs. ' + Math.round(Number(n) || 0).toLocaleString('en-IN'); }
-async function buildDealerStatementPdf() {
-  const { name, data } = _dlCurrent;
-  const jsPDF = await loadJsPdf();
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const pw = doc.internal.pageSize.getWidth();
-  const bal = b => `${pdfAmt(Math.abs(b))} ${b < 0 ? 'Cr' : 'Dr'}`;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
-  doc.text('GENOSUB', pw / 2, 15, { align: 'center' });
-  doc.setFontSize(11);
-  doc.text('Statement of Account', pw / 2, 21, { align: 'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-  doc.text(`Party: ${name}`, 14, 30);
-  doc.text(`Date: ${new Date().toLocaleDateString('en-GB')}`, pw - 14, 30, { align: 'right' });
-  let y = 35;
-  const head = { fillColor: [37, 99, 235], textColor: 255, fontStyle: 'bold' };
-  const L = data.ledger;
-  if (L && L.rows && L.rows.length) {
-    doc.setFont('helvetica', 'bold'); doc.text(`Ledger — ${L.fyLabel}`, 14, y + 4); y += 6;
-    const closing = L.closing !== null ? L.closing : L.rows[L.rows.length - 1].balance;
-    doc.autoTable({
-      startY: y, theme: 'grid', headStyles: head, styles: { fontSize: 8, cellPadding: 1.5 },
-      columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } },
-      head: [['Date', 'Particulars', 'Debit', 'Credit', 'Balance']],
-      body: [
-        [{ content: 'Opening Balance', colSpan: 4, styles: { fontStyle: 'bold' } }, { content: bal(L.opening), styles: { fontStyle: 'bold' } }],
-        ...L.rows.map(x => [x.date || '—', `${x.particulars || ''}\n${x.vchType || ''}${x.vchNo ? ' · ' + x.vchNo : ''}`,
-          x.debit ? pdfAmt(x.debit) : '', x.credit ? pdfAmt(x.credit) : '', bal(x.balance)]),
-        [{ content: 'Closing Balance', colSpan: 2, styles: { fontStyle: 'bold' } },
-          { content: pdfAmt(L.totalDebit), styles: { fontStyle: 'bold' } }, { content: pdfAmt(L.totalCredit), styles: { fontStyle: 'bold' } },
-          { content: bal(closing), styles: { fontStyle: 'bold' } }]
-      ]
-    });
-    y = doc.lastAutoTable.finalY + 8;
-  }
-  const bills = (data.entries || []).filter(e => e.type === 'bill');
-  if (bills.length) {
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(`Open Bills (${bills.length})`, 14, y); y += 2;
-    doc.autoTable({
-      startY: y, theme: 'grid', headStyles: head, styles: { fontSize: 8, cellPadding: 1.5 },
-      columnStyles: { 3: { halign: 'right' } },
-      head: [['#', 'Date', 'Bill No', 'Amount', 'Due Date']],
-      body: bills.map((b, i) => [i + 1, b.date || '—', b.ref || '—', pdfAmt(b.amount), b.dueDate || '—'])
-    });
-    y = doc.lastAutoTable.finalY + 8;
-  }
-  if (data.outstanding !== null && data.outstanding !== undefined) {
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
-    doc.text(`Total Outstanding: ${pdfAmt(data.outstanding)}`, 14, y); y += 6;
-  }
-  if (data.syncedAt) {
-    doc.setFont('helvetica', 'italic'); doc.setFontSize(8);
-    doc.text(`Tally sync: ${new Date(data.syncedAt).toLocaleString('en-IN')}`, 14, y);
-  }
-  return doc.output('datauristring').replace(/^data:application\/pdf;[^,]*,/, 'data:application/pdf;base64,');
-}
-// Server WhatsApp down (gateway) → share the PDF from this phone's own
-// WhatsApp, or download it + open the chat on a computer.
-let _dlShare = null;
-function dlOwnWhatsapp(pdf, caption, why) {
-  const bin = atob(String(pdf).split(',')[1] || '');
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const file = new File([bytes], `Statement-${_dlCurrent.name.replace(/[^\w]+/g, '-')}.pdf`, { type: 'application/pdf' });
-  _dlShare = { file, caption: caption.replace(/\*/g, ''), phone: String(_dlCurrent.phone || '').replace(/\D/g, '').slice(-10) };
-  vrlModal('dlShareModal', `<h3 style="margin:0 0 8px">📲 WhatsApp</h3>
-    <div style="font-size:13px;color:var(--gray-600);margin-bottom:12px">WhatsApp cannot be sent from the app right now (${esc(why)}). The PDF is ready — send it from your own WhatsApp:</div>
-    <button class="btn btn-green" style="width:100%;justify-content:center;padding:12px;margin-bottom:8px" onclick="dlShareNow()">📲 Send from my WhatsApp</button>
-    <button class="btn btn-outline" style="width:100%;justify-content:center" onclick="closeModal('dlShareModal')">Close</button>`, 420);
-}
-async function dlShareNow() {
-  const sh = _dlShare; if (!sh) return;
-  if (navigator.canShare && navigator.canShare({ files: [sh.file] })) {
-    try { await navigator.share({ files: [sh.file], text: sh.caption }); closeModal('dlShareModal'); return; } catch (e) { if (e.name === 'AbortError') return; }
-  }
-  // Computer: download the PDF, open the dealer's chat — attach it there.
-  const a = document.createElement('a'); a.href = URL.createObjectURL(sh.file); a.download = sh.file.name; a.click();
-  window.open(`https://wa.me/${sh.phone ? '91' + sh.phone : ''}?text=${encodeURIComponent(sh.caption)}`, '_blank');
-  showToast('PDF downloaded — attach it in the WhatsApp chat');
-  closeModal('dlShareModal');
-}
-async function sendDealerLedgerWhatsapp() {
-  if (!_dlCurrent.data) { showToast('Please wait for the statement to load first', 'error'); return; }
-  if (!_dlCurrent.phone) {
-    // Ask once and save it to the dealer's profile, so future sends are one click.
-    const phone = (await uiPrompt(`Enter the WhatsApp number for ${_dlCurrent.name} (it will be saved):`) || '').trim();
-    if (!phone) return;
-    // Saving needs dealer-edit rights — without them, still send this once.
-    await api(`/api/o2d-fms/dealers/${encodeURIComponent(_dlCurrent.name)}`, 'PUT', { phone });
-    _dlCurrent.phone = phone;
-  }
-  const btn = document.getElementById('dlWhatsappBtn');
-  const original = btn.textContent;
-  btn.disabled = true; btn.textContent = 'Creating PDF…';
-  try {
-    const pdf = await buildDealerStatementPdf();
-    btn.textContent = 'Sending…';
-    const data = _dlCurrent.data;
-    const caption = `*Genosub — Statement of Account*\n*${_dlCurrent.name}*\nDate: ${new Date().toLocaleDateString('en-GB')}` +
-      (data.outstanding !== null && data.outstanding !== undefined ? `\nTotal Outstanding: ${inr(data.outstanding)}` : '');
-    const r = await api(`/api/o2d-fms/dealers/${encodeURIComponent(_dlCurrent.name)}/statement-whatsapp`, 'POST', {
-      mobile: _dlCurrent.phone, pdf, caption
-    });
-    if (r.error) { dlOwnWhatsapp(pdf, caption, r.error); return; }
-    showToast('Statement PDF sent on WhatsApp');
-  } catch (e) {
-    showToast(e.message || 'Could not create the statement PDF', 'error');
-  } finally {
-    btn.disabled = false; btn.textContent = original;
-  }
-}
-
-// ══════════════════════════════════════════════════════
-// SHARED HELPERS — kept from the removed PRICE LIST & CATALOGUE module (used by O2D / tasks / users)
-// ══════════════════════════════════════════════════════
 
 
-// ── Single product photos (client list 10-21 #1): the client's sheet of
-// ── Training / product videos (client list 2026-10-30 #2): the client's YouTube sheet,
+
+
 
 
 // ══════════════════════════════════════════════════════
-// O2D FMS (contd.) — Bills Receivable, step doers, team WhatsApp group, New Order,
+// O2D FMS (contd.) — step doers, team WhatsApp group, New Order,
 // order controls, admin Order Edit, Make Bill, dispatch videos
 // ══════════════════════════════════════════════════════
 
@@ -8291,85 +7828,6 @@ function stockTodayYmd() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-
-// ── Daily Register — Inward (left) / Outward (right) for one date. Entries
-
-
-// ── 🔀 Merge duplicate IMS items (client 2026-11-23). Similarity = shared words, numbers (sizes) must agree.
-
-// ── Catalogue PDFs — two separate histories: Price List PDF and Catalogue
-
-
-// ── Bills Receivable — read-only snapshot of whatever the local Tally
-// sync script (tally-sync/, runs on the Tally computer since this app's
-// server can't reach it) last pushed into its Google Sheet.
-let o2dBillsReceivable = [];
-let o2dBillsReceivableLastSynced = '';
-let o2dBillsSearchQ = '';
-const BILLS_BUCKETS = ['<30', '30-45', '45-60', '60-90', '90+', 'Unknown'];
-
-async function renderBillsReceivableView() {
-  const wrap = document.getElementById('o2dListWrap');
-  wrap.innerHTML = `<div class="empty ui-skel" aria-busy="true">Loading…</div>`;
-  const r = await api('/api/o2d-fms/bills-receivable');
-  if (r && r.error) { wrap.innerHTML = `<div class="empty">⚠️ ${r.error}</div>`; return; }
-  o2dBillsReceivable = (r && r.bills) || [];
-  o2dBillsReceivableLastSynced = (r && r.lastSynced) || '';
-  renderBillsReceivableGrid();
-}
-
-// The grid redraw replaces the search box too — put the cursor back where it was.
-function onBillsSearchInput(v) {
-  const pos = document.activeElement && document.activeElement.selectionStart;
-  o2dBillsSearchQ = v; renderBillsReceivableGrid();
-  const el = document.getElementById('billsSearchInput');
-  if (el) { el.focus(); if (pos != null) el.setSelectionRange(pos, pos); }
-}
-
-function renderBillsReceivableGrid() {
-  const wrap = document.getElementById('o2dListWrap');
-  const q = o2dBillsSearchQ.trim().toLowerCase();
-  const filtered = q ? o2dBillsReceivable.filter(b => (b.party || '').toLowerCase().includes(q)) : o2dBillsReceivable;
-
-  const bucketTotals = {};
-  BILLS_BUCKETS.forEach(b => bucketTotals[b] = 0);
-  filtered.forEach(b => { bucketTotals[b.bucket || 'Unknown'] = (bucketTotals[b.bucket || 'Unknown'] || 0) + (Number(b.amount) || 0); });
-
-  const syncedNote = o2dBillsReceivableLastSynced
-    ? `Last synced: ${esc(o2dBillsReceivableLastSynced)}`
-    : `<span style="color:var(--color-danger-text)">Never synced — run RUN.bat on the Tally computer (tally-sync folder)</span>`;
-
-  wrap.innerHTML = `
-    <div style="padding:16px">
-      <div class="th-kpis th-kpis-flat" style="margin-bottom:12px">
-        ${BILLS_BUCKETS.map(b => `
-          <div class="th-kpi${b === '90+' && bucketTotals[b] ? ' alert' : ''}">
-            <span class="k-label">${b === 'Unknown' ? 'Unknown' : b + ' days'}</span>
-            <span class="k-value">${inr(bucketTotals[b])}</span>
-          </div>`).join('')}
-      </div>
-      <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
-        <input type="text" id="billsSearchInput" placeholder="🔍 Search party name…" value="${esc(o2dBillsSearchQ)}" oninput="onBillsSearchInput(this.value)" style="flex:1;min-width:220px;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;box-sizing:border-box"/>
-        <button class="btn btn-outline" onclick="renderBillsReceivableView()">🔄 Refresh</button>
-        <span style="font-size:11.5px;color:var(--gray-400)">${syncedNote}</span>
-      </div>
-      <table>
-        <thead><tr><th>Party</th><th>Bill Ref</th><th>Bill Date</th><th>Due Date</th><th>Amount</th><th>Days Overdue</th><th>Bucket</th></tr></thead>
-        <tbody>
-          ${filtered.map(b => `<tr>
-            <td style="font-weight:600">${esc(b.party)}</td>
-            <td>${esc(b.billRef || '—')}</td>
-            <td>${esc(b.billDate || '—')}</td>
-            <td>${esc(b.dueDate || '—')}</td>
-            <td style="white-space:nowrap;font-weight:700">${b.amount ? inr(b.amount) : '—'}</td>
-            <td>${b.daysOverdue !== '' ? esc(b.daysOverdue) : '—'}</td>
-            <td><span class="status-badge" style="background:var(--gray-100);color:var(--gray-700)">${esc(b.bucket || '—')}</span></td>
-          </tr>`).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--gray-400)">No data — Tally has not synced yet</td></tr>`}
-        </tbody>
-      </table>
-      <div style="font-size:12px;color:var(--gray-400);padding:12px 4px">${filtered.length} bill${filtered.length===1?'':'s'}</div>
-    </div>`;
-}
 
 // Real assigned doer(s) win over the step's static role label — same
 // fallback everywhere a step's "doer" is displayed.
@@ -9237,7 +8695,7 @@ function renderO2dDetailBody(o, hideProgress) {
   // a totals row so the whole order's qty/amount is visible at a glance.
   // Not Available / removed lines are struck out and left out of the total
   // (client video 2026-10-29, Ord-0178: only the fan went, total still ₹4,100);
-  // the order's CD % comes off the end, so it matches the Tally bill.
+  // the order's CD % comes off the end, so it matches the bill.
   const liveProducts = (o.products || []).filter(p => !p.cancelled);
   const totalQty = liveProducts.reduce((s, p) => s + (Number(p.qty) || 0), 0);
   const grossAmount = liveProducts.reduce((s, p) => s + (Number(p.qty) || 0) * (Number(p.rate) || 0), 0);
@@ -9657,7 +9115,7 @@ function renderDashO2dHold() {
 // Two hold reasons (client video 2026-11-16): 📦 Stock nahi / 💰 Outstanding — own icon each.
 const o2dHoldLabel = o => o.holdType === 'stock' ? '📦 No stock' : '💰 Outstanding';
 const o2dHoldBadge = o => o.onHold ? ` <span class="status-badge" style="background:${o.holdType === 'stock' ? 'var(--color-danger-bg);color:var(--color-danger-text)' : 'var(--color-warning-bg);color:var(--color-warning-text)'}" title="⏸ Hold — ${esc(o.holdReason || '')}">⏸ ${o2dHoldLabel(o)}</span>` : '';
-// Net of the order's CD % (client video 2026-10-29) — matches the Tally bill.
+// Net of the order's CD % (client video 2026-10-29) — matches the bill.
 const o2dOrderValue = o => (o.products || []).filter(p => !p.cancelled).reduce((a, p) => a + (Number(p.rate) || 0) * (Number(p.qty) || 0), 0) * (100 - (Number(o.discountPct) || 0)) / 100;
 async function o2dCancelOrder(orderNo) {
   const reason = (await uiPrompt(`Cancel ${orderNo}? It stops at the current step.\n\nReason:`) || '').trim();
@@ -9951,32 +9409,6 @@ function closeO2dVideoRecorder() {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && _o2dRec) closeO2dVideoRecorder(); });
 
 // ══════════════════════════════════════════════════════
-// SHARED HELPERS — kept from the removed PURCHASE FMS module (used by O2D / tasks / users)
-// ══════════════════════════════════════════════════════
-
-
-// ── 📝 Indents: an indent's steps before it becomes a PO (client voice note,
-
-
-// ── Generate PO inside the ERP (client 2026-10-27 — replaces the Apps Script
-
-
-// ── FMS View: the full grid, one row per PO, Planned/Actual/Status per
-
-
-// ── PC View: pending POs only — where each is stuck, planned time, doer. ──
-
-// ── Reports: Purchase owner view (POs + Indents) on the shared FMS REPORT KIT.
-
-// ── Step doers admin (mirrors O2D's stepDoerLabel/mergeO2dStepDoersIntoDefs/
-
-
-// ── Vendor portal updates (vendor page, /vendor) shown to Purchase staff ──
-
-// ── Admin: one login per vendor for the vendor page ──
-
-
-// ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed CHECKLIST MASTER module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
 function csvDownload(rows, filename) {
@@ -9995,19 +9427,6 @@ function owsYmd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 // SHARED HELPERS — kept from the removed PAYMENT FOLLOW-UP module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
 let colData = null, colErr = '', colTab = 'calls', ddData = null, ddErr = '', ddFilter = 'open';
-
-// ── Delivery dues (client, 2026-10-17): due = delivered on + payment-terms
-
-// ══════════════════════════════════════════════════════
-// SHARED HELPERS — kept from the removed DEALER WHATSAPP module (used by O2D / tasks / users)
-// ══════════════════════════════════════════════════════
-// ── 🔁 Drip Marketing page (client, 2026-10-17: its own sidebar page) ──
-
-// ══════════════════════════════════════════════════════
-// SHARED HELPERS — kept from the removed BEAT module (used by O2D / tasks / users)
-// ══════════════════════════════════════════════════════
-// ── Selected cell, like the sheet: arrows / Tab move it, Enter or typing edits it.
-
 
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed SCOT module (used by O2D / tasks / users)
@@ -10036,59 +9455,6 @@ const VRL_IN = 'width:100%;padding:9px 11px;border:1.5px solid var(--gray-200);b
 const CHQ_LABEL = "font-size:11px;font-weight:700;color:var(--gray-400);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px";
 const CHQ_INPUT = "width:100%;padding:10px 12px;border:1.5px solid var(--border-base);border-radius:var(--radius-sm);font-size:13px;box-sizing:border-box;margin-bottom:10px;font-family:'Inter',sans-serif;background:var(--surface);color:var(--gray-900)";
 
-
-// ── Cash receipts (Ajay sir, 2026-10-24): cash from a party, no cheque steps.
-
-
-// ── Action Queue: what needs doing now, grouped by task. ──
-
-// ── All Cheques ──
-
-// ── Party Risk: bounce history per party ──
-
-// ── Reports ──
-// ── Reports (FMS REPORT KIT, key 'chq') ──
-
-
-// ── New Cheque (salesman): photo only ──
-
-// ── Detail modal ──
-
-
-// ── Step doers (admin) ──
-
-// ── Dashboard rows (from window._lastChequeData, no extra fetch) ──
-
-
-// ══════════════════════════════════════════════════════
-// SHARED HELPERS — kept from the removed LEAD FMS + DEALER ONBOARDING module (used by O2D / tasks / users)
-// ══════════════════════════════════════════════════════
-
-
-// ── Action Queue ──
-
-// ── All Leads ──
-
-// ── Reports (FMS REPORT KIT, key 'lead') ──
-
-
-// ── Visiting card OCR (client, 2026-10-17): card photo pick → free in-browser
-// PARSER-END
-
-
-// ── New Lead ──
-
-// ── Detail ──
-
-
-// ── Step doers (admin) — only the two SC-NBD steps are assignable. ──
-
-// ── WhatsApp kit (admin): welcome texts + warranty / terms / QR files. ──
-
-// ── Dealer onboarding form ──
-
-
-// ── Dashboard rows (from window._lastLeadData, no extra fetch) ──
 
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed FMS REPORT KIT module (used by O2D / tasks / users)
@@ -10176,12 +9542,9 @@ function ddScan() {
 new MutationObserver(() => { if (!_ddScanQueued && Object.keys(ddLists).length) { _ddScanQueued = true; requestAnimationFrame(ddScan); } })
   .observe(document.documentElement, { childList: true, subtree: true });
 // Admin page: one box per list, a line per option.
-// ── 5AS (client 2026-11-05, Kotak 1% added 2026-11-23) — weekly: ICICI receipt → PNB 5% / Kotak 1% / IDFC fixed / Yes rest; planned (auto) vs actual (typed + Submit).
-// ── Vendor Outstanding (client 2026-11-05) — Tally creditors.
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed ASMP module (used by O2D / tasks / users)
 // ══════════════════════════════════════════════════════
-// ── Vendor Bin (client 2026-11-05): not-usable goods from Replacement "To Check Goods" + items
 // ── PC Follow-up (client 2026-11-05; simpler v2 same day: "thoda easy to understand", tick lagana, "kuch bhi
 function fmsFlowsReady() {
   if (window.FMS_FLOWS) return Promise.resolve(window.FMS_FLOWS);
@@ -10321,14 +9684,6 @@ async function fmsFlowPdf(key) {
   }
 }
 
-// ── 💸 My Expense (Ajay sir's own daily kharcha, 2026-10-24) — server returns only the user's own rows.
-
-// ── 🏠 Rental — rent we receive (Ajay sir, 2026-10-24). Each month from the
-
-// ── 12 baje ka attendance check (client list 2026-11-18 #2): after 12:00 IST the checker (Lakshita) gets a popup of
-
-// ── 🛺 Delivery Partners (client list 2026-11-18 #4): rickshaw / delivery partner list under O2D —
-
 // ── 🔧 Bahar ke Mechanics (client voice note 2026-10-25): outsourced mechanics by
 
 // Yesterday / This week / This month on every date filter (Ajay sir, 2026-10-24: "sab jagah").
@@ -10366,25 +9721,6 @@ function injectDatePresets() {
     host.insertAdjacentElement('afterend', bar);
   });
 }
-
-// ══════════════════════════════════════════════════════
-// SHARED HELPERS — kept from the removed SALES SCHEDULE module (used by O2D / tasks / users)
-// ══════════════════════════════════════════════════════
-
-
-// ── A day: its plan (manager sets it) and its counters to tick ──
-
-// ── 🏪 Counters: every counter with its salesman and beat day ──
-
-
-// ── CSV: Calendar tab = day plans (Salesman, Date, Plan); Counters tab =
-
-// ── Salesman: record a visit (any of photo + GPS, order / remark, next visit) ──
-
-// ══════════════════════════════════════════════════════
-// SHARED HELPERS — kept from the removed CALL REPORTS module (used by O2D / tasks / users)
-// ══════════════════════════════════════════════════════
-// ── Upload: phone → Google Drive directly (the server only opens the session) ──
 
 // ══════════════════════════════════════════════════════
 // PHONE POLISH (client, 2026-10-05)
@@ -10473,58 +9809,6 @@ function syncBottomNavMoreActive() {
   const more = document.getElementById('bnMore');
   if (more) more.classList.toggle('active', !!document.querySelector('#bnMoreGrid .bn-item.active'));
 }
-
-// ══════════════════════════════════════════════════════
-// SHARED HELPERS — kept from the removed CUSTOMER REPLACEMENT FMS module (used by O2D / tasks / users)
-// ══════════════════════════════════════════════════════
-
-
-// ── Reports (FMS REPORT KIT, key 'rpl') ──
-
-
-// ── Replacement Form ──
-
-// ── Detail ──
-
-
-// ── Step doers (admin) / import ──
-
-// ── Dashboard rows ──
-
-// ══════════════════════════════════════════════════════
-// SHARED HELPERS — kept from the removed GROSS PROFIT module (used by O2D / tasks / users)
-// ══════════════════════════════════════════════════════
-// ── Net Profit (client, 2026-10-12) = Gross Profit − expenses from Tally
-// ── 🧮 Daily NP Calculator (client video 2026-11-18): monthly expense ÷ working days (25) = fixed expense per day.
-// ── Net Profit clicks ──
-
-
-// ══════════════════════════════════════════════════════
-// SHARED HELPERS — kept from the removed FMS ADMIN module (used by O2D / tasks / users)
-// ══════════════════════════════════════════════════════
-
-
-// ── Edit FMS ──
-
-
-// ── Sync Data ──
-
-// ── Add New FMS Flow ──
-
-
-// ── Delete mode (Edit modal) ──
-
-
-// ── Duplicate mode (Edit modal) ──
-
-
-// ── Delete mode (Add modal) ──
-
-
-// ── Drag & Drop reorder ──
-
-
-// ── Save FMS ──
 
 // ══════════════════════════════════════════════════════
 // SHARED HELPERS — kept from the removed FMS TASKS module (used by O2D / tasks / users)

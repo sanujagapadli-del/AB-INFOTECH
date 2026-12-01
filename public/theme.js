@@ -228,7 +228,7 @@
   // The top bar (and its sidebar toggle) is gone on desktop — never start with the sidebar hidden.
   try { localStorage.removeItem('thSbOff'); } catch (e) {}
 
-  const O2D_TAB_ID = { fms: 'o2dViewFms', pc: 'o2dViewPC', delivery: 'o2dViewDelivery', pending: 'o2dViewPending', reports: 'o2dViewReports', bills: 'o2dViewBillsReceivable' };
+  const O2D_TAB_ID = { fms: 'o2dViewFms', pc: 'o2dViewPC', delivery: 'o2dViewDelivery', pending: 'o2dViewPending', reports: 'o2dViewReports' };
   window.thO2dView = function (view) {
     const tab = () => document.getElementById(O2D_TAB_ID[view]);
     if (currentPage() !== 'o2d-fms') {
