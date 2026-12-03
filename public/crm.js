@@ -149,7 +149,7 @@
     const stages = r.byStage.filter(s => !camp || String(s.campaign_id) === camp);
     const showCampName = !camp && camps().length > 1;
     body.innerHTML = `
-      <div class="th-kpis">
+      <div class="th-kpis crm-kpis">
         ${kpi('Leads added', k.added, range, `crmLeadsWith({from:'${r.from}',to:'${r.to}'})`)}
         ${kpi('New today', k.newToday, 'Fresh enquiries', `crmLeadsWith({from:'${today()}',to:'${today()}'})`)}
         ${kpi('Follow-ups today', k.followToday, 'Due today', "crmFollowups('today')")}
@@ -164,7 +164,7 @@
           <div class="crm-2col">
             <div class="th-card crm-card"><div class="crm-card-h"><b>Lead sources</b><span>${range}</span></div>${r.bySource.length ? '<div class="crm-chart crm-chart-sm"><canvas id="crmChSrc"></canvas></div>' : '<div class="crm-empty">No leads in this range</div>'}</div>
             <div class="th-card crm-card"><div class="crm-card-h"><b>Agent activity</b><span>Calls · ${range}</span></div>
-              ${r.agents.length ? `<table class="crm-table crm-table-sm"><thead><tr><th>Agent</th><th class="n">Calls</th><th class="n">Connected</th><th class="n">Leads</th></tr></thead><tbody>
+              ${r.agents.length ? `<table class="crm-table crm-table-sm no-mcards"><thead><tr><th>Agent</th><th class="n">Calls</th><th class="n">Connected</th><th class="n">Leads</th></tr></thead><tbody>
               ${r.agents.map(a => `<tr><td>${H(a.name)}</td><td class="n">${a.calls}</td><td class="n">${a.connected}</td><td class="n">${a.leads}</td></tr>`).join('')}</tbody></table>` : '<div class="crm-empty">No calls logged in this range</div>'}
             </div>
           </div>
@@ -209,9 +209,12 @@
   function leadFilters() {
     const f = S.leads, p = perm();
     const campStages = f.campaign ? (camps().find(c => String(c.id) === String(f.campaign)) || { stages: [] }).stages : camps().flatMap(c => c.stages.map(s => ({ ...s, name: camps().length > 1 ? `${s.name} (${c.name})` : s.name })));
+    const active = ['campaign', 'source', 'assigned', 'followup', 'calls', 'from', 'to'].filter(k => f[k]).length + (f.stage || f.kind ? 1 : 0) - (f.from && f.to ? 1 : 0);
     return `
-      <div class="crm-bar crm-filters">
-        <input type="search" id="crmQ" placeholder="Search name, phone, company, product…" value="${H(f.q)}" oninput="crmLeadsSearch()">
+      <div class="crm-bar crm-filters${S.fOpen ? ' open' : ''}" id="crmFilters">
+        <div class="crm-fsearch"><input type="search" id="crmQ" placeholder="Search name, phone, product…" value="${H(f.q)}" oninput="crmLeadsSearch()">
+          <button type="button" class="crm-ftoggle" onclick="crmToggleFilters()" aria-expanded="${S.fOpen ? 'true' : 'false'}">Filters${active ? ` <b>${active}</b>` : ''}</button></div>
+        <div class="crm-fmore">
         <select id="crmFCamp" onchange="crmLeadsFilter('campaign',this.value)">${opt('', 'All campaigns', f.campaign)}${camps().map(c => opt(c.id, c.name, f.campaign)).join('')}</select>
         <select id="crmFStage" onchange="crmLeadsFilter('stage',this.value)">${opt('', 'All stages', f.stage)}${['open', 'won', 'lost'].map(k => opt('kind:' + k, k === 'open' ? 'All open' : k === 'won' ? 'All won' : 'All lost', f.kind ? 'kind:' + f.kind : '')).join('')}${campStages.map(s => opt(s.id, s.name, f.stage)).join('')}</select>
         <select id="crmFSrc" onchange="crmLeadsFilter('source',this.value)">${opt('', 'All sources', f.source)}${S.meta.sources.map(s => opt(s, SOURCE_LABEL[s] || s, f.source)).join('')}</select>
@@ -220,6 +223,7 @@
         <input type="date" id="crmLeadsFrom" value="${H(f.from)}"><input type="date" id="crmLeadsTo" value="${H(f.to)}">
         <select id="crmFSort" onchange="crmLeadsFilter('sort',this.value)">${opt('recent', 'Newest first', f.sort)}${opt('updated', 'Recently updated', f.sort)}${opt('followup', 'Follow-up time', f.sort)}${opt('oldest', 'Oldest first', f.sort)}${opt('name', 'Name A–Z', f.sort)}</select>
         ${f.calls === 'never' ? '<span class="crm-chip" onclick="crmLeadsFilter(\'calls\',\'\')">Never called ✕</span>' : ''}
+        </div>
       </div>`;
   }
   function renderLeads() {
@@ -236,6 +240,11 @@
       <div class="th-card crm-card crm-list" id="crmList">${loading()}</div>`;
     loadLeads();
   }
+  window.crmToggleFilters = function () {
+    S.fOpen = !S.fOpen;
+    const f = $('crmFilters');
+    if (f) { f.classList.toggle('open', S.fOpen); f.querySelector('.crm-ftoggle').setAttribute('aria-expanded', S.fOpen ? 'true' : 'false'); }
+  };
   let _qTimer = null;
   window.crmLeadsSearch = function () { clearTimeout(_qTimer); _qTimer = setTimeout(() => { S.leads.q = $('crmQ').value.trim(); S.leads.page = 1; loadLeads(); }, 300); };
   window.crmLeadsFilter = function (k, v) {
@@ -279,7 +288,21 @@
     if (!r.rows.length) return `<div class="crm-empty">${mode === 'followups' ? 'Nothing here — no follow-ups in this list.' : 'No leads match these filters.'}</div>`;
     const pages = Math.max(1, Math.ceil(r.total / r.size));
     const sel = p.all && mode === 'leads';
-    return `<div class="crm-table-wrap"><table class="crm-table">
+    const card = l => {
+      const fu = l.next_followup_at ? `<span class="crm-mc-fu">Follow-up ${fuCell(l)}</span>`
+        : l.last_call_at ? `<span class="crm-mc-fu crm-muted">${H(CALL_LABEL[l.last_call_status] || '')} · ${H(when(l.last_call_at))}</span>` : '<span class="crm-mc-fu crm-muted">Not called yet</span>';
+      return `<div class="crm-mcard" onclick="crmOpenLead(${l.id})">
+        <div class="crm-mc-top"><div class="crm-mc-who"><div class="crm-name">${H(l.name || 'No name')}${l.enquiries > 1 ? `<span class="crm-rep">×${l.enquiries}</span>` : ''}</div>
+          ${l.company || l.city ? `<div class="crm-sub">${H([l.company, l.city].filter(Boolean).join(' · '))}</div>` : ''}</div>${stagePill(l.stage_name, l.stage_color, l.stage_kind)}</div>
+        ${l.product ? `<div class="crm-mc-req">${H(l.product)}</div>` : ''}
+        <div class="crm-mc-meta">${srcPill(l.source)}<span>${H(when(l.lead_at))}</span>${p.all ? `<span>${l.assigned_name ? H(l.assigned_name) : 'Not assigned'}</span>` : ''}</div>
+        <div class="crm-mc-foot">${fu}${l.phone ? `<span class="crm-mc-acts">
+          <a class="crm-ico" href="tel:${H(telOf(l.phone))}" title="Call ${H(l.phone)}" aria-label="Call" onclick="event.stopPropagation();crmCalled(${l.id})">${ICON.phone}</a>
+          <a class="crm-ico crm-ico-wa" href="https://wa.me/${H(waOf(l.phone))}" target="_blank" rel="noopener" aria-label="WhatsApp" onclick="event.stopPropagation()">${ICON.wa}</a></span>` : ''}</div>
+      </div>`;
+    };
+    return `<div class="crm-cards">${r.rows.map(card).join('')}</div>
+      <div class="crm-table-wrap crm-desk"><table class="crm-table no-mcards">
       <thead><tr>${sel ? '<th class="cb"><input type="checkbox" onclick="crmSelAll(this.checked)" aria-label="Select all"></th>' : ''}<th>Lead</th><th>Phone</th><th>Source</th><th>Requirement</th><th>Stage</th>${p.all ? '<th>Assigned</th>' : ''}<th>Follow-up</th><th>Last call</th><th>Added</th></tr></thead>
       <tbody>${r.rows.map(l => `<tr onclick="crmOpenLead(${l.id})">
         ${sel ? `<td class="cb" onclick="event.stopPropagation()"><input type="checkbox" data-id="${l.id}" onchange="crmSel(${l.id},this.checked)"></td>` : ''}
@@ -288,10 +311,10 @@
         <td>${srcPill(l.source)}${l.source_detail ? `<div class="crm-sub">${H(l.source_detail)}</div>` : ''}</td>
         <td class="crm-req" title="${H(l.product || '')}">${H(l.product || '—')}</td>
         <td>${stagePill(l.stage_name, l.stage_color, l.stage_kind)}</td>
-        ${p.all ? `<td class="crm-who">${l.assigned_name ? H(l.assigned_name) : '<span class="crm-muted">Not assigned</span>'}</td>` : ''}
-        <td class="crm-fu">${fuCell(l)}</td>
+        ${p.all ? `<td class="crm-who" style="white-space:nowrap">${l.assigned_name ? H(l.assigned_name) : '<span class="crm-muted">Not assigned</span>'}</td>` : ''}
+        <td class="crm-fu" style="white-space:nowrap">${fuCell(l)}</td>
         <td>${l.last_call_at ? `${H(CALL_LABEL[l.last_call_status] || l.last_call_status || '')}<div class="crm-sub">${H(when(l.last_call_at))} · ${l.calls_count} call${l.calls_count === 1 ? '' : 's'}</div>` : '<span class="crm-muted">Not called</span>'}</td>
-        <td class="crm-nowrap">${H(when(l.lead_at))}</td></tr>`).join('')}</tbody></table></div>
+        <td class="crm-nowrap" style="white-space:nowrap">${H(when(l.lead_at))}</td></tr>`).join('')}</tbody></table></div>
       <div class="crm-pager"><span>${r.total} lead${r.total === 1 ? '' : 's'} · page ${r.page} of ${pages}</span>
         <button class="btn btn-outline btn-sm" ${r.page <= 1 ? 'disabled' : ''} onclick="crmPage('${mode}',${r.page - 1})">← Prev</button>
         <button class="btn btn-outline btn-sm" ${r.page >= pages ? 'disabled' : ''} onclick="crmPage('${mode}',${r.page + 1})">Next →</button></div>`;
@@ -349,7 +372,7 @@
     if ($('crmLeadModal')) return;
     document.body.insertAdjacentHTML('beforeend', `
       <div class="modal-overlay crm-drawer-ov" id="crmLeadModal" onclick="if(event.target===this)crmCloseLead()">
-        <div class="crm-drawer" role="dialog" aria-modal="true" aria-labelledby="crmLeadTitle"><div id="crmLeadBody"></div></div>
+        <div class="crm-drawer" role="dialog" aria-modal="true" aria-labelledby="crmLeadTitle" tabindex="-1"><div id="crmLeadBody"></div></div>
       </div>`);
   }
   window.crmCloseLead = function () { closeModal('crmLeadModal'); S.lead = null; };
@@ -427,7 +450,7 @@
         ${p.admin ? `<button class="btn btn-sm crm-link crm-del" onclick="crmDeleteLead(${l.id})">Delete this lead</button>` : ''}
       </section>`;
     // focus the close button, not the first date box (the modal helper focuses the first field)
-    setTimeout(() => { const x = document.querySelector('#crmLeadBody .crm-x'); if (x) x.focus({ preventScroll: true }); if (afterCall) { const s = $('crmCallStatus'); if (s) s.scrollIntoView({ block: 'center' }); } }, 120);
+    setTimeout(() => { const x = document.querySelector('#crmLeadModal .crm-drawer'); if (x) x.focus({ preventScroll: true }); if (afterCall) { const s = $('crmCallStatus'); if (s) s.scrollIntoView({ block: 'center' }); } }, 120);
   }
   function actHtml(a) {
     const m = a.meta || {};
@@ -684,9 +707,9 @@
       </div>
       <div class="th-card crm-card">
         <div class="crm-card-h"><b>Calls</b><span class="crm-seg crm-seg-sm">${[['day_agent', 'Day × agent'], ['agent', 'Agent'], ['day', 'Day']].map(([k, l]) => `<button class="${g === k ? 'on' : ''}" onclick="crmRepGroup('${k}')">${l}</button>`).join('')}</span></div>
-        ${r.calls.length ? `<div class="crm-table-wrap"><table class="crm-table"><thead><tr>${showDay ? '<th>Day</th>' : ''}${showAgent ? '<th>Agent</th>' : ''}<th class="n">Unique leads</th><th class="n">Total calls</th><th class="n">Connected</th><th class="n">Not connected</th><th class="n">Connection rate</th></tr></thead>
-        <tbody><tr class="crm-total">${showDay ? '<td>Total</td>' : ''}${showAgent ? `<td>${showDay ? '' : 'Total'}</td>` : ''}<td class="n">—</td><td class="n">${t.calls}</td><td class="n">${t.connected}</td><td class="n">${t.missed}</td><td class="n">${rate(t.connected, t.calls)}</td></tr>
-        ${r.calls.map(x => `<tr>${showDay ? `<td class="crm-nowrap">${H(when(x.d, true))}</td>` : ''}${showAgent ? `<td>${H(x.agent || '—')}</td>` : ''}<td class="n">${x.leads}</td><td class="n">${x.calls}</td><td class="n">${x.connected}</td><td class="n">${x.missed}</td><td class="n">${rate(x.connected, x.calls)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="crm-empty">No calls logged in this range</div>'}
+        ${r.calls.length ? `<div class="crm-table-wrap"><table class="crm-table no-mcards crm-rep-t"><thead><tr>${showDay ? '<th>Day</th>' : ''}${showAgent ? '<th>Agent</th>' : ''}<th class="n crm-hm">Unique leads</th><th class="n">Calls</th><th class="n">Connected</th><th class="n crm-hm">Not connected</th><th class="n">Rate</th></tr></thead>
+        <tbody><tr class="crm-total">${showDay ? '<td>Total</td>' : ''}${showAgent ? `<td>${showDay ? '' : 'Total'}</td>` : ''}<td class="n crm-hm">—</td><td class="n">${t.calls}</td><td class="n">${t.connected}</td><td class="n crm-hm">${t.missed}</td><td class="n">${rate(t.connected, t.calls)}</td></tr>
+        ${r.calls.map(x => `<tr>${showDay ? `<td class="crm-nowrap">${H(when(x.d))}</td>` : ''}${showAgent ? `<td>${H(x.agent || '—')}</td>` : ''}<td class="n crm-hm">${x.leads}</td><td class="n">${x.calls}</td><td class="n">${x.connected}</td><td class="n crm-hm">${x.missed}</td><td class="n">${rate(x.connected, x.calls)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="crm-empty">No calls logged in this range</div>'}
       </div>
       ${r.status.length ? `<div class="th-card crm-card"><div class="crm-card-h"><b>Call results</b></div><div class="crm-bars">${r.status.map(s => `<div><span>${H(CALL_LABEL[s.status] || s.status)}</span><i style="width:${Math.max(2, Math.round(s.n * 100 / t.calls))}%"></i><b>${s.n}</b></div>`).join('')}</div></div>` : ''}`;
   }
@@ -701,8 +724,8 @@
   }
   function repSources(r) {
     if (!r.sources.length) return '<div class="crm-empty">No leads in this range</div>';
-    return `<div class="th-card crm-card"><div class="crm-table-wrap"><table class="crm-table"><thead><tr><th>Source</th><th class="n">Leads</th><th class="n">Won</th><th class="n">Lost</th><th class="n">Conversion</th></tr></thead><tbody>
-      ${r.sources.map(s => `<tr><td>${srcPill(s.source)}</td><td class="n">${s.n}</td><td class="n">${s.won}</td><td class="n">${s.lost}</td><td class="n">${s.n ? Math.round(s.won * 100 / s.n) + '%' : '—'}</td></tr>`).join('')}</tbody></table></div></div>`;
+    return `<div class="th-card crm-card"><div class="crm-table-wrap"><table class="crm-table no-mcards"><thead><tr><th>Source</th><th class="n">Leads</th><th class="n">Won</th><th class="n crm-hm">Lost</th><th class="n">Conversion</th></tr></thead><tbody>
+      ${r.sources.map(s => `<tr><td>${srcPill(s.source)}</td><td class="n">${s.n}</td><td class="n">${s.won}</td><td class="n crm-hm">${s.lost}</td><td class="n">${s.n ? Math.round(s.won * 100 / s.n) + '%' : '—'}</td></tr>`).join('')}</tbody></table></div></div>`;
   }
   function repMissed(r) {
     if (!r.missed.length) return '<div class="crm-empty">No missed follow-ups in this range</div>';
@@ -786,8 +809,8 @@
 
         <div class="th-card crm-card">
           <div class="crm-card-h"><b>Fetch log</b><span>Last 30</span></div>
-          ${r.log.length ? `<div class="crm-table-wrap"><table class="crm-table crm-table-sm"><thead><tr><th>When</th><th>Source</th><th>Result</th><th class="n">Fetched</th><th class="n">New</th><th class="n">Repeat</th><th>Note</th></tr></thead><tbody>
-          ${r.log.map(x => `<tr><td class="crm-nowrap">${H(when(x.at, true))}</td><td>${H(x.source === 'INDIAMART' ? 'IndiaMART' : 'Meta')}</td><td>${x.ok ? '<span class="th-pill green">OK</span>' : '<span class="th-pill red">Failed</span>'}</td><td class="n">${x.fetched}</td><td class="n">${x.added}</td><td class="n">${x.repeats}</td><td class="crm-sub">${H(x.message || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="crm-empty">No fetches yet</div>'}
+          ${r.log.length ? `<div class="crm-table-wrap"><table class="crm-table crm-table-sm no-mcards"><thead><tr><th>When</th><th>Source</th><th>Result</th><th class="n crm-hm">Fetched</th><th class="n">New</th><th class="n crm-hm">Repeat</th><th class="crm-hm">Note</th></tr></thead><tbody>
+          ${r.log.map(x => `<tr><td class="crm-nowrap">${H(when(x.at))}</td><td>${H(x.source === 'INDIAMART' ? 'IndiaMART' : 'Meta')}</td><td>${x.ok ? '<span class="th-pill green">OK</span>' : `<span class="th-pill red" title="${H(x.message || '')}">Failed</span>`}</td><td class="n crm-hm">${x.fetched}</td><td class="n">${x.added}</td><td class="n crm-hm">${x.repeats}</td><td class="crm-sub crm-hm">${H(x.message || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="crm-empty">No fetches yet</div>'}
         </div>
       </div>`;
   }
