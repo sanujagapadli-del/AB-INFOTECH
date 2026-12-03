@@ -1214,6 +1214,7 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
 </style>
 <link rel="stylesheet" href="/ds.css" id="ds-css">
 <link rel="stylesheet" href="/theme.css" id="theme-css">
+<link rel="stylesheet" href="/crm.css">
 </head>
 <body>
 
@@ -1254,6 +1255,18 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
     <div class="nav-item" id="nav-o2d-new-order" style="display:none" onclick="openNewO2dOrderModal()">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
       <span class="nav-label-text">New Order</span>
+    </div>
+    <div class="nav-section" data-sec="crm">CRM</div>
+    <div class="nav-item" id="nav-crm" style="display:none" onclick="navigate('crm',this)">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.36-1.86M17 20H7m10 0v-2c0-.66-.13-1.28-.36-1.86M7 20H2v-2a3 3 0 015.36-1.86M7 20v-2c0-.66.13-1.28.36-1.86m0 0a5 5 0 019.28 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+      <span class="nav-label-text">Leads CRM</span>
+    </div>
+    <div class="th-sub" id="crmSub" hidden>
+      <div class="th-subitem" data-view="dash" onclick="crmGo('dash')">Dashboard</div>
+      <div class="th-subitem" data-view="leads" onclick="crmGo('leads')">Leads</div>
+      <div class="th-subitem" data-view="followups" onclick="crmGo('followups')">Follow-ups</div>
+      <div class="th-subitem" data-view="reports" onclick="crmGo('reports')">Reports</div>
+      <div class="th-subitem" data-view="settings" onclick="crmGo('settings')">Settings</div>
     </div>
     <div class="nav-section" data-sec="admin">Admin</div>
     <div class="nav-item" id="nav-users" style="display:none" onclick="navigate('users',this)">
@@ -1553,6 +1566,9 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
   </div>
 
   <!-- ── PROFILE ── -->
+  <!-- ── LEADS CRM (crm.js renders inside) ── -->
+  <div id="page-crm" class="page"><div id="crmRoot"></div></div>
+
   <div id="page-profile" class="page">
     <div class="pf-wrap">
       <div class="pf-hero pf-split">
@@ -2864,6 +2880,7 @@ async function init() {
 
     if (canSee('users')) document.getElementById('nav-users').style.display = 'flex';
     if (canSee('o2d-fms')) document.getElementById('nav-o2d-fms').style.display = 'flex';
+    if (canSee('crm') || canSee('crm-all')) document.getElementById('nav-crm').style.display = 'flex';
     if ((canSee('o2d-fms') || canSee('o2d-new-order')) && canForm('form-o2d-order')) document.getElementById('nav-o2d-new-order').style.display = 'flex';
     document.querySelectorAll('[data-form]').forEach(b => { if (!canForm(b.dataset.form)) b.style.display = 'none'; }); // Users → Access → Forms
     if (ME.role === 'admin') {
@@ -2884,7 +2901,7 @@ async function init() {
     const savedNavEl = savedPage ? (document.getElementById('nav-' + savedPage)
       || document.querySelector(`#sidebar .nav-item[onclick*="navigate('${savedPage}'"]`)) : null;
     const savedPageOk = savedPage && APP_PAGES.has(savedPage) && document.getElementById('page-' + savedPage)
-      && (ME.role === 'admin' || !['users', 'o2d-fms'].includes(savedPage) || MY_PAGES.has(savedPage));
+      && (ME.role === 'admin' || (savedPage === 'crm' ? MY_PAGES.has('crm') || MY_PAGES.has('crm-all') : !['users', 'o2d-fms'].includes(savedPage) || MY_PAGES.has(savedPage)));
     if (savedPageOk && savedNavEl) {
       navigate(savedPage, savedNavEl);
     } else {
@@ -3124,7 +3141,7 @@ function setMinDates() {
 // ══════════════════════════════════════════════════════
 // NAVIGATION
 // ══════════════════════════════════════════════════════
-const pageTitles = {dashboard:'Dashboard',alltasks:'All Tasks',approvals:'Approvals',users:'Users',profile:'Profile','o2d-fms':'O2D FMS'};
+const pageTitles = {dashboard:'Dashboard',alltasks:'All Tasks',approvals:'Approvals',users:'Users',profile:'Profile','o2d-fms':'O2D FMS',crm:'Leads CRM'};
 
 function toggleMobileSidebar() {
   document.getElementById('sidebar').classList.toggle('mobile-open');
@@ -3137,7 +3154,7 @@ function closeMobileSidebar() {
 
 // Client 2026-11-28: the app is cut down to these pages (every other module removed);
 // any other page name — an old saved last page or link — opens the Dashboard.
-const APP_PAGES = new Set(['dashboard', 'alltasks', 'approvals', 'o2d-fms', 'users', 'profile']);
+const APP_PAGES = new Set(['dashboard', 'alltasks', 'approvals', 'o2d-fms', 'users', 'profile', 'crm']);
 // New deploy while this tab stays open (client video 2026-11-12: a tab opened
 // before the 11-07 PC Follow-up change still showed the old list). /app carries
 // X-App-Ver; it is read at start and again — at most every 10 min — on a page
@@ -3168,7 +3185,7 @@ function appReloadIfStale(page) {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkAppVersion(); });
 function navigate(page, el) {
   if (!APP_PAGES.has(page)) { page = 'dashboard'; el = document.querySelector(`#sidebar .nav-item[onclick^="navigate('dashboard'"]`); }
-  if (ME && ME.role !== 'admin' && ['users', 'o2d-fms'].includes(page) && !MY_PAGES.has(page)) {
+  if (ME && ME.role !== 'admin' && ((['users', 'o2d-fms'].includes(page) && !MY_PAGES.has(page)) || (page === 'crm' && !MY_PAGES.has('crm') && !MY_PAGES.has('crm-all')))) {
     showToast("You don't have access to this page", 'error');
     return;
   }
@@ -3192,6 +3209,7 @@ function navigate(page, el) {
   if (page==='approvals') loadApprovals();
   if (page==='profile') loadMyHomeLocation();
   if (page==='o2d-fms') loadO2dFmsList();
+  if (page==='crm' && window.crmOpen) crmOpen();
   localStorage.setItem('lastPage', page);
   // Own URL + tab title per page; Back / Forward walk the pages (doer audit 2026-10-27).
   document.title = `${pageTitles[page] || page} · Genosub`;
@@ -5163,6 +5181,10 @@ const PAGE_ACCESS_GROUPS = [
     { key: 'o2d-new-order', label: 'New Order' },
     { key: 'dealers-edit', label: 'Dealer details add / edit (owner, DOB, address; credit limit Admin only)' },
   ]},
+  { label: 'Leads CRM', locked: false, pages: [
+    { key: 'crm', label: 'Leads CRM (own leads: call, follow-up)' },
+    { key: 'crm-all', label: 'All leads + assign + fetch (CRM manager)' },
+  ]},
   { label: 'Forms', locked: false, pages: [
     { key: 'form-o2d-order', label: '+ New Order (O2D)', deny: true, needs: ['o2d-fms', 'o2d-new-order'] },
   ]},
@@ -6103,6 +6125,7 @@ function cmdkActions() {
   return [
     ['New Order', 'shopping-cart', () => openNewO2dOrderModal(), (pg('o2d-fms') || pg('o2d-new-order')) && canForm('form-o2d-order'), 'create order'],
     ['+ Delegate task', 'send', () => openDelegate(), typeof canDelegate === 'function' && canDelegate(), 'kaam do'],
+    ['Add lead (CRM)', 'phone', () => window.crmAddLead && crmAddLead(), pg('crm') || pg('crm-all'), 'crm lead enquiry customer'],
     ['+ Checklist', 'list-checks', () => openChecklist(), true, ''],
     ['Holidays', 'calendar', () => openHoliday(), admin, 'chhutti']
   ].filter(a => a[3]).map(([label, ic, run, , kw]) => ({ kind: 'action', label, icon: ic, run, kw }));
@@ -10507,5 +10530,6 @@ html.fest-day .topbar-title{color:var(--fest-c2)}
 <script src="/countup.js" defer></script>
 <script src="/ui-kit.js" defer></script>
 <script src="/theme.js" defer></script>
+<script src="/crm.js" defer></script>
 </body>
 </html>

@@ -159,3 +159,37 @@ CREATE TABLE IF NOT EXISTS app_files (
   data LONGBLOB NOT NULL,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Leads CRM (crm.js creates these too). Times are IST.
+CREATE TABLE IF NOT EXISTS crm_campaigns (
+  id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(120) NOT NULL, sort INT NOT NULL DEFAULT 0,
+  is_active TINYINT NOT NULL DEFAULT 1, created_at DATETIME NULL, UNIQUE KEY uq_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS crm_stages (
+  id INT AUTO_INCREMENT PRIMARY KEY, campaign_id INT NOT NULL, name VARCHAR(80) NOT NULL,
+  kind VARCHAR(10) NOT NULL DEFAULT 'open', color VARCHAR(16) NULL, sort INT NOT NULL DEFAULT 0, INDEX idx_campaign (campaign_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS crm_leads (
+  id INT AUTO_INCREMENT PRIMARY KEY, campaign_id INT NOT NULL, stage_id INT NOT NULL,
+  name VARCHAR(200) NOT NULL DEFAULT '', phone VARCHAR(30) NOT NULL DEFAULT '', phone_key VARCHAR(10) NULL, alt_phone VARCHAR(30) NULL,
+  email VARCHAR(200) NULL, company VARCHAR(200) NULL, city VARCHAR(120) NULL, state VARCHAR(120) NULL, address VARCHAR(500) NULL, pincode VARCHAR(12) NULL,
+  source VARCHAR(20) NOT NULL DEFAULT 'MANUAL', source_detail VARCHAR(200) NULL, product VARCHAR(300) NULL, message TEXT NULL,
+  category VARCHAR(120) NULL, tag VARCHAR(120) NULL, remark VARCHAR(1000) NULL,
+  assigned_to INT NULL, next_followup_at DATETIME NULL, last_call_at DATETIME NULL, last_call_status VARCHAR(20) NULL,
+  calls_count INT NOT NULL DEFAULT 0, enquiries INT NOT NULL DEFAULT 1,
+  lead_at DATETIME NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, created_by INT NULL,
+  INDEX idx_phone (phone_key), INDEX idx_assigned (assigned_to), INDEX idx_stage (stage_id), INDEX idx_campaign (campaign_id),
+  INDEX idx_followup (next_followup_at), INDEX idx_lead_at (lead_at), INDEX idx_updated (updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS crm_activities (
+  id INT AUTO_INCREMENT PRIMARY KEY, lead_id INT NOT NULL, user_id INT NULL, type VARCHAR(20) NOT NULL,
+  call_status VARCHAR(20) NULL, note TEXT NULL, meta VARCHAR(1000) NULL, created_at DATETIME NOT NULL,
+  INDEX idx_lead (lead_id), INDEX idx_type_time (type, created_at), INDEX idx_user_time (user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS crm_lead_refs (
+  source VARCHAR(20) NOT NULL, ref VARCHAR(80) NOT NULL, lead_id INT NOT NULL, created_at DATETIME NULL, PRIMARY KEY (source, ref)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS crm_sync_log (
+  id INT AUTO_INCREMENT PRIMARY KEY, source VARCHAR(20) NOT NULL, ok TINYINT NOT NULL, fetched INT NOT NULL DEFAULT 0,
+  added INT NOT NULL DEFAULT 0, repeats INT NOT NULL DEFAULT 0, message VARCHAR(1000) NULL, at DATETIME NOT NULL, INDEX idx_at (at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

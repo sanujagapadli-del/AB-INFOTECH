@@ -11,6 +11,7 @@
     'alltasks': { sec: 'Work', title: 'All Tasks', sub: 'Delegations and checklists — filter, revise and mark done.' },
     'approvals': { sec: 'Work', title: 'Approvals', sub: 'Revision and transfer requests waiting for your decision.' },
     'o2d-fms': { sec: 'O2D System', title: 'O2D FMS', sub: 'Every order from booking to dispatch — steps, delivery and bills.' },
+    'crm': { sec: 'CRM', title: 'Leads CRM', sub: 'IndiaMART and Meta leads — calls, follow-ups and the pipeline.' },
     'users': { sec: 'Admin', title: 'Users & Access', sub: 'Team logins, roles and page access.' },
     'profile': { sec: 'Account', title: 'Profile', sub: 'Your details, photo and password.' }
   };
@@ -38,6 +39,7 @@
   function newAction(page) {
     const canDel = typeof canDelegate === 'function' && canDelegate();
     if (page === 'o2d-fms' && isShown(document.getElementById('nav-o2d-new-order'))) return { label: '+ New Order', run: () => openNewO2dOrderModal() };
+    if (page === 'crm' && typeof window.crmAddLead === 'function') return { label: '+ Add Lead', run: () => window.crmAddLead() };
     if (canDel) return { label: '+ Delegate', run: () => openDelegate() };
     return { label: '+ Checklist', run: () => openChecklist() };
   }

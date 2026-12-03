@@ -697,7 +697,7 @@ function requireAdminOrPC(req, res, next) {
 // else (dashboard, all tasks, approvals, profile) stays open to everyone.
 // 'all-delegations' isn't a page — sees every employee's delegation tasks (view + comment only).
 // 'delegate' = may delegate to others; 'dealers-edit' = O2D dealer details add / edit without Admin.
-const RESTRICTABLE_PAGES = ['users', 'o2d-fms', 'o2d-new-order', 'all-delegations', 'delegate', 'dealers-edit'];
+const RESTRICTABLE_PAGES = ['users', 'o2d-fms', 'o2d-new-order', 'all-delegations', 'delegate', 'dealers-edit', 'crm', 'crm-all'];
 // page_access of the signed-in user: read by requireAuth already, else one query.
 async function sessionPageAccessRaw(req) {
   if (req.session && Object.prototype.hasOwnProperty.call(req.session, 'pageAccessRaw')) return req.session.pageAccessRaw;
@@ -4997,6 +4997,10 @@ function versionedHtml(file) {
   return _versionedHtml.get(file);
 }
 // The page's version covers every asset it links, so any changed file makes open tabs offer a reload.
+// Leads CRM (IndiaMART + Meta) — its own module; see crm.js.
+const _crm = require('./crm')(app, { db, requireAuth, sendServerError, getAppSetting, setAppSetting, sessionPageAccessRaw, parsePageAccess });
+if (!process.env.VERCEL && _usingMysql) _dbReady.then(() => _crm.startAutoSync()).catch(() => {});
+
 let _appHtmlVer = null;
 function appHtmlVer() {
   if (!_appHtmlVer) { try { _appHtmlVer = crypto.createHash('sha1').update(versionedHtml('app.html')).digest('hex').slice(0, 12); } catch (e) { _appHtmlVer = 'x'; } }

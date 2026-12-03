@@ -214,7 +214,7 @@ th[aria-sort="descending"]::after{border-top:5px solid currentColor;border-botto
     if (chips) chips.style.display = 'none';
     else { const ph = document.createElement('div'); ph.dataset.dp = fromId; ph.hidden = true; tb.insertAdjacentElement('afterend', ph); }
     // "Sab dates" (clear) only where the page itself had a Clear / All button.
-    const allowEmpty = ['tasksDateFrom', 'pcDateFrom', 'o2dReportsFromInput'].includes(fromId); // O2D Reports had "All Time"
+    const allowEmpty = ['tasksDateFrom', 'pcDateFrom', 'o2dReportsFromInput', 'crmLeadsFrom'].includes(fromId); // O2D Reports had "All Time"
 
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'kit-range';
