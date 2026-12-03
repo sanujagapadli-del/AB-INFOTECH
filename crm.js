@@ -220,8 +220,10 @@ module.exports = function mountCrm(app, { db, requireAuth, sendServerError, getA
     try { r = await fetch(url, { signal: AbortSignal.timeout(30000) }); text = await r.text(); } catch (e) { throw userError(502, 'Could not reach IndiaMART — ' + (e.name === 'TimeoutError' ? 'no answer in 30 s' : e.message)); }
     let j; try { j = JSON.parse(text); } catch (e) { throw userError(502, `IndiaMART answered something unexpected (HTTP ${r.status})`); }
     const code = Number(j.CODE);
-    if (code === 200) return Array.isArray(j.RESPONSE) ? j.RESPONSE : [];
-    if (code === 204) return []; // no leads in that time
+    // what IndiaMART said, for the fetch log (never the key)
+    const info = `IndiaMART said ${j.CODE}${j.STATUS ? ' ' + j.STATUS : ''}${j.TOTAL_RECORDS != null ? ', ' + j.TOTAL_RECORDS + ' records' : ''}${j.MESSAGE ? ' — ' + String(j.MESSAGE).slice(0, 200) : ''} · asked ${imTime(startMs)} → ${imTime(endMs)} IST`;
+    if (code === 200) { const rows = Array.isArray(j.RESPONSE) ? j.RESPONSE : []; rows.info = info; return rows; }
+    if (code === 204) { const rows = []; rows.info = info; return rows; } // no leads in that time
     if (code === 429) throw userError(429, 'IndiaMART: this key was already used in the last 5 minutes. If NeoDove or another CRM pulls leads with the same key, IndiaMART lets only one of them fetch every 5 minutes — the next automatic fetch will try again.');
     if (code === 401) throw userError(400, `IndiaMART: ${j.MESSAGE || 'wrong CRM key'} (IndiaMART seller panel → Lead Manager → CRM key)`);
     throw userError(400, `IndiaMART: ${j.MESSAGE || 'error ' + (j.CODE || r.status)}`);
@@ -260,7 +262,7 @@ module.exports = function mountCrm(app, { db, requireAuth, sendServerError, getA
     }
     cfg.indiamart.lastEndMs = now;
     await saveCfg(cfg);
-    return { fetched: rows.length, added, repeats, gapNote: lastEnd && now - lastEnd > IM_MAX_SPAN_MS ? 'More than 7 days since the last fetch — older enquiries are not available from IndiaMART' : '' };
+    return { fetched: rows.length, added, repeats, gapNote: [lastEnd && now - lastEnd > IM_MAX_SPAN_MS ? 'More than 7 days since the last fetch — older enquiries are not available from IndiaMART' : '', rows.info].filter(Boolean).join(' · ') };
   }
 
   // ── Meta Lead Ads (Graph API) ────────────────────────
