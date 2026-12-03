@@ -757,6 +757,9 @@
     const im = r.indiamart, me = r.meta;
     const campSel = (id, cur) => `<select id="${id}">${opt('', 'First active campaign', cur || '')}${camps().map(c => opt(c.id, c.name, cur || '')).join('')}</select>`;
     const lastLine = l => l ? `Last fetched ${H(when(l, true))}` : 'Not fetched yet';
+    const lastRes = x => !x ? '' : x.ok
+      ? `<div class="crm-test ok">Last fetch ${H(when(x.at, true))}: ${x.fetched} enquir${x.fetched === 1 ? 'y' : 'ies'}, ${x.added} new${x.repeats ? `, ${x.repeats} repeat` : ''}</div>`
+      : `<div class="crm-test err">Last fetch failed (${H(when(x.at, true))}): ${H(x.message || '')}</div>`;
     $('crmView').innerHTML = `
       <div class="crm-set">
         <div class="th-card crm-card">
@@ -769,7 +772,7 @@
           </div>
           <div class="crm-btns"><button class="btn btn-outline" onclick="crmTest('indiamart',this)">Test key</button><button class="btn btn-primary" onclick="crmSaveSrc('indiamart',this)">Save</button>
             ${im.keySet ? '<button class="btn crm-link" onclick="crmClearKey(\'indiamart\')">Remove key</button>' : ''}</div>
-          <div class="crm-test" id="crmImTest"></div>
+          <div class="crm-test" id="crmImTest"></div>${lastRes(r.lastIndiamart)}
         </div>
 
         <div class="th-card crm-card">
@@ -786,7 +789,7 @@
           <div id="crmMeForms" class="crm-forms">${me.formIds.length ? `<div class="crm-help">Fetching only ${me.formIds.length} chosen form${me.formIds.length === 1 ? '' : 's'}. Press “Test & list forms” to change.</div>` : ''}</div>
           <div class="crm-btns"><button class="btn btn-outline" onclick="crmTest('meta',this)">Test &amp; list forms</button><button class="btn btn-primary" onclick="crmSaveSrc('meta',this)">Save</button>
             ${me.tokenSet ? '<button class="btn crm-link" onclick="crmClearKey(\'meta\')">Remove token</button>' : ''}</div>
-          <div class="crm-test" id="crmMeTest"></div>
+          <div class="crm-test" id="crmMeTest"></div>${lastRes(r.lastMeta)}
         </div>
 
         <div class="th-card crm-card">

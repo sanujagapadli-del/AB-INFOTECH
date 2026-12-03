@@ -222,6 +222,8 @@ module.exports = function mountCrm(app, { db, requireAuth, sendServerError, getA
     const code = Number(j.CODE);
     if (code === 200) return Array.isArray(j.RESPONSE) ? j.RESPONSE : [];
     if (code === 204) return []; // no leads in that time
+    if (code === 429) throw userError(429, 'IndiaMART: this key was already used in the last 5 minutes. If NeoDove or another CRM pulls leads with the same key, IndiaMART lets only one of them fetch every 5 minutes — the next automatic fetch will try again.');
+    if (code === 401) throw userError(400, `IndiaMART: ${j.MESSAGE || 'wrong CRM key'} (IndiaMART seller panel → Lead Manager → CRM key)`);
     throw userError(400, `IndiaMART: ${j.MESSAGE || 'error ' + (j.CODE || r.status)}`);
   }
   const clean = s => String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').trim();
@@ -352,7 +354,7 @@ module.exports = function mountCrm(app, { db, requireAuth, sendServerError, getA
         } catch (e) {
           out[src] = { error: e.userFacing ? e.message : 'Fetch failed' };
           if (!e.userFacing) console.error('CRM sync', src, e);
-          if (!(e.status === 429)) await db.query('INSERT INTO crm_sync_log (source, ok, message, at) VALUES (?,?,?,?)', [src.toUpperCase(), 0, String(e.userFacing ? e.message : e.message || e).slice(0, 1000), istStr()]);
+          if (!(e.status === 429 && !/already used/.test(e.message))) await db.query('INSERT INTO crm_sync_log (source, ok, message, at) VALUES (?,?,?,?)', [src.toUpperCase(), 0, String(e.userFacing ? e.message : e.message || e).slice(0, 1000), istStr()]);
         }
       }
       if (userId) out.by = userId;
@@ -362,6 +364,18 @@ module.exports = function mountCrm(app, { db, requireAuth, sendServerError, getA
       if (conn) conn.release();
       _syncing = false;
     }
+  }
+  let _lastKick = 0;
+  async function kickIfDue() {
+    if (Date.now() - _lastKick < 60 * 1000 || _syncing) return; // at most one fetch-on-open a minute
+    const cfg = await getCfg();
+    if (!cfg.autoSyncMin) return;
+    const gap = cfg.autoSyncMin * 60 * 1000;
+    const due = (cfg.indiamart.enabled && Date.now() - (Number(cfg.indiamart.lastCallAt) || 0) >= Math.max(gap, IM_MIN_GAP_MS))
+      || (cfg.meta.enabled && Date.now() - (Number(cfg.meta.lastMs) || 0) >= gap);
+    if (!due) return;
+    _lastKick = Date.now();
+    runSync(['indiamart', 'meta']).catch(e => { if (!e.userFacing) console.error('CRM fetch on open:', e.message); });
   }
   function startAutoSync() {
     let lastRun = 0;
@@ -381,6 +395,7 @@ module.exports = function mountCrm(app, { db, requireAuth, sendServerError, getA
   // Everything the screens need once: campaigns + stages, agents, my rights.
   app.get('/api/crm/meta', requireAuth, crm(async (req, res) => {
     const p = await needCrm(req);
+    kickIfDue().catch(() => {}); // runs in the background; the screen does not wait for it
     const [camps] = await db.query('SELECT id, name, is_active FROM crm_campaigns ORDER BY sort, id');
     const [stages] = await db.query('SELECT id, campaign_id, name, kind, color, sort FROM crm_stages ORDER BY sort, id');
     const cfg = await getCfg();
@@ -738,7 +753,8 @@ module.exports = function mountCrm(app, { db, requireAuth, sendServerError, getA
   app.get('/api/crm/settings', requireAuth, crm(async (req, res) => {
     await needAdmin(req);
     const [log] = await db.query("SELECT source, ok, fetched, added, repeats, message, DATE_FORMAT(at,'%Y-%m-%d %H:%i') AS at FROM crm_sync_log ORDER BY id DESC LIMIT 30");
-    res.json({ ...cfgView(await getCfg()), log, users: await crmUsers() });
+    const last = src => log.find(x => x.source === src) || null;
+    res.json({ ...cfgView(await getCfg()), log, lastIndiamart: last('INDIAMART'), lastMeta: last('META'), users: await crmUsers() });
   }));
   // Keys are only replaced when a new one is typed (empty = keep; "clear": true = remove).
   app.put('/api/crm/settings', requireAuth, crm(async (req, res) => {
