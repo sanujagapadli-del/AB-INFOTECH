@@ -151,6 +151,9 @@ body {
 .sidebar-bottom .logout-btn { color: rgba(255, 255, 255, .7) !important; }
 .sidebar-bottom .logout-btn:hover { background: var(--sb-hover-bg) !important; color: #fff !important; }
 
+/* phone: the opened menu shows its names too (labels were only switched on for desktop) */
+.sidebar.mobile-open .nav-label-text, .sidebar.mobile-open .su-info, .sidebar.mobile-open .logout-label, .sidebar.mobile-open .nav-section { opacity: 1 !important; }
+
 @media (min-width: 769px) {
   .sidebar, .sidebar:hover, body.sb-pinned .sidebar { width: var(--sb-w) !important; transition: transform .2s ease !important; }
   .sidebar .nav-label-text, .sidebar .su-info, .sidebar .logout-label, .sidebar .nav-section { opacity: 1 !important; }

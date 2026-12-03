@@ -1319,6 +1319,10 @@ body.sb-pinned .sb-pin{color:#67E8F9;}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0l-1.5 5.5a2 2 0 01-1.94 1.5H7.44a2 2 0 01-1.94-1.5L4 13m16 0H4"/></svg>
     <span>Orders</span>
   </div>
+  <div class="bn-item" data-page="crm" onclick="navigate('crm',document.getElementById('nav-crm'))" id="bnCrm" style="display:none">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+    <span>Leads</span>
+  </div>
   <div class="bn-item" id="bnNewOrder" style="display:none" onclick="openNewO2dOrderModal()">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
     <span>New Order</span>
@@ -3265,7 +3269,13 @@ function setupBottomNav() {
   const bnNewOrder = document.getElementById('bnNewOrder');
   if (bnO2d && canSee('o2d-fms')) bnO2d.style.display = '';
   if (bnNewOrder && (canSee('o2d-fms') || canSee('o2d-new-order')) && canForm('form-o2d-order')) bnNewOrder.style.display = '';
-  BN_PRIMARY = ['dashboard', 'alltasks', 'o2d-fms', 'approvals'];
+  const bnCrm = document.getElementById('bnCrm');
+  if (bnCrm && (canSee('crm') || canSee('crm-all'))) bnCrm.style.display = '';
+  // 4 slots + More: the first four pages this user can open, in this order (Leads CRM before Approvals).
+  BN_PRIMARY = ['dashboard', 'alltasks', 'o2d-fms', 'crm', 'approvals'].filter(pg => {
+    const it = document.querySelector(`#bottomNav .bn-item[data-page="${pg}"]`);
+    return it && it.style.display !== 'none';
+  }).slice(0, 4);
   arrangeBottomNavMore();
   attachScrollHint(document.getElementById('bottomNav'));
 }
