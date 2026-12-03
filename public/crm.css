@@ -252,3 +252,4 @@
   .crm-modal, .crm-modal-wide { width: 100%; }
   .crm-mf .btn { flex: 1; justify-content: center; min-height: 42px; }
 }
+.crm-days { height: 36px; padding: 0 8px; border: 1px solid var(--c-border-input); border-radius: 8px; background: #fff; font: 13px var(--t-font); }

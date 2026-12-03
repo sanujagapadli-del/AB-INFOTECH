@@ -810,8 +810,17 @@ module.exports = function mountCrm(app, { db, requireAuth, sendServerError, getA
     throw userError(400, 'Unknown source');
   }));
   app.post('/api/crm/sync', requireAuth, crm(async (req, res) => {
-    await needAll(req);
+    const pr = await needAll(req);
     const s = (req.body || {}).source;
+    // Admin: fetch the last N days of IndiaMART again (enquiries already in the CRM are skipped by their id)
+    const days = Number((req.body || {}).days);
+    if (days) {
+      if (!pr.admin) throw userError(403, 'Only Admin can fetch older days again');
+      if (!(days >= 1 && days <= 7)) throw userError(400, 'IndiaMART gives at most the last 7 days');
+      const c = await getCfg();
+      c.indiamart.lastEndMs = Date.now() - days * 86400000 + 10 * 60 * 1000;
+      await saveCfg(c);
+    }
     const which = s === 'indiamart' || s === 'meta' ? [s] : ['indiamart', 'meta'];
     const cfg = await getCfg();
     const ready = which.filter(x => (x === 'indiamart' ? unseal(cfg.indiamart.key) : unseal(cfg.meta.token) && cfg.meta.pageId));

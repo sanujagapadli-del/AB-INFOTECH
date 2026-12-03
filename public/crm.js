@@ -771,6 +771,7 @@
             <label class="crm-check"><input type="checkbox" id="crmImOn"${im.enabled ? ' checked' : ''}> Fetch automatically</label>
           </div>
           <div class="crm-btns"><button class="btn btn-outline" onclick="crmTest('indiamart',this)">Test key</button><button class="btn btn-primary" onclick="crmSaveSrc('indiamart',this)">Save</button>
+            ${im.keySet ? `<select id="crmImDays" class="crm-days" title="Fetch older enquiries again">${[1, 2, 3, 7].map(d => opt(d, `Last ${d} day${d === 1 ? '' : 's'}`, 7)).join('')}</select><button class="btn btn-outline" onclick="crmBackfill(this)">Fetch again</button>` : ''}
             ${im.keySet ? '<button class="btn crm-link" onclick="crmClearKey(\'indiamart\')">Remove key</button>' : ''}</div>
           <div class="crm-test" id="crmImTest"></div>${lastRes(r.lastIndiamart)}
         </div>
@@ -876,6 +877,16 @@
       $('crmMeForms').innerHTML = r.forms.length ? `<div class="crm-help">Tick the forms to fetch — none ticked = all active forms.</div>${r.forms.map(f => `<label class="crm-check"><input type="checkbox" value="${H(f.id)}"${chosen.has(String(f.id)) ? ' checked' : ''}> ${H(f.name)} <span class="crm-muted">${H(f.status || '')}${f.leads != null ? ' · ' + f.leads + ' leads' : ''}</span></label>`).join('')}` : '';
       S.metaFormsShown = true;
     }
+  };
+  window.crmBackfill = async function (btn) {
+    const days = Number($('crmImDays').value);
+    busy(btn, true);
+    const r = await api('/api/crm/sync', 'POST', { source: 'indiamart', days });
+    busy(btn, false);
+    const v = r.result && r.result.indiamart;
+    if (r.error || (v && v.error)) { toast(r.error || v.error, 'error'); renderSettings(); return; }
+    toast(v ? `IndiaMART: ${v.fetched} enquir${v.fetched === 1 ? 'y' : 'ies'} — ${v.added} new${v.repeats ? `, ${v.repeats} repeat` : ''}` : 'Done');
+    renderSettings();
   };
   window.crmSaveSrc = async function (src, btn) {
     const body = {};
